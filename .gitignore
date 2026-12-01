@@ -1,0 +1,48 @@
+# --- Секреты (никогда в публичный репозиторий) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+credentials/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.python-version
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+
+# --- Node / JS ---
+node_modules/
+.next/
+dist/
+build/
+.npm/
+*.tsbuildinfo
+
+# --- Данные и артефакты ---
+data/
+*.sqlite
+*.db
+*.log
+logs/
+charts/
+*.png
+*.jpg
+!docs/**/*.png
+
+# --- IDE / OS ---
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+desktop.ini
