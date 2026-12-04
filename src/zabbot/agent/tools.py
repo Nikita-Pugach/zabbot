@@ -18,7 +18,7 @@ SEVERITY = {
     "5": "disaster",
 }
 
-MAX_RESULT_CHARS = 6000
+MAX_RESULT_CHARS = 8000
 
 
 def _iso(ts: str | int) -> str:
@@ -46,6 +46,10 @@ def tool_definitions() -> list[dict[str, Any]]:
                             "type": "string",
                             "description": "Host group name, e.g. 'Linux servers'",
                         },
+                        "limit": {
+                            "type": "integer",
+                            "description": "Max hosts to return (default 50)",
+                        },
                     },
                 },
             },
@@ -64,6 +68,10 @@ def tool_definitions() -> list[dict[str, Any]]:
                             "minimum": 1,
                             "maximum": 5,
                             "description": "Minimum severity: 1 info, 2 warning, 3 average, 4 high, 5 disaster",
+                        },
+                        "group": {
+                            "type": "string",
+                            "description": "Host group name, e.g. 'Linux servers'",
                         },
                     },
                 },
@@ -84,6 +92,10 @@ def tool_definitions() -> list[dict[str, Any]]:
                         "query": {
                             "type": "string",
                             "description": "Optional substring to filter metric names, e.g. 'cpu'",
+                        },
+                        "limit": {
+                            "type": "integer",
+                            "description": "Max items to return (default 50)",
                         },
                     },
                     "required": ["host"],
@@ -118,6 +130,17 @@ def tool_definitions() -> list[dict[str, Any]]:
                         "compare": {
                             "type": "boolean",
                             "description": "Also return the previous period and change percent",
+                        },
+                        "from": {
+                            "type": "string",
+                            "description": (
+                                "Absolute start time, ISO 8601 like '2026-12-03T18:00'. "
+                                "Use it instead of 'hours' for exact windows (e.g. yesterday evening)."
+                            ),
+                        },
+                        "to": {
+                            "type": "string",
+                            "description": "Absolute end time, ISO 8601. Defaults to now.",
                         },
                     },
                     "required": ["host", "item"],
@@ -155,6 +178,14 @@ def tool_definitions() -> list[dict[str, Any]]:
                             "description": "How many hours back (default 24, max 168)",
                         },
                         "host": {"type": "string", "description": "Optional host name"},
+                        "from": {
+                            "type": "string",
+                            "description": "Absolute start time, ISO 8601 like '2026-12-03T18:00'",
+                        },
+                        "to": {
+                            "type": "string",
+                            "description": "Absolute end time, ISO 8601. Defaults to now.",
+                        },
                     },
                 },
             },
@@ -260,30 +291,53 @@ def execute(name: str, raw_arguments: str, client: ZabbixClient) -> str:
 
     text = json.dumps(result, ensure_ascii=False)
     if len(text) > MAX_RESULT_CHARS:
-        text = text[:MAX_RESULT_CHARS] + '..."}'
+        # Never cut JSON in the middle: the model would receive broken data.
+        text = json.dumps(
+            {
+                "truncated": True,
+                "note": "Result is too large. Narrow the query or lower 'limit'.",
+                "size": len(text),
+            },
+            ensure_ascii=False,
+        )
     return text
 
 
 def _dispatch(name: str, args: dict[str, Any], client: ZabbixClient) -> Any:
     if name == "search_hosts":
-        hosts = queries.find_hosts(client, args.get("query"), group=args.get("group"))
-        return [
-            {
-                "hostid": h["hostid"],
-                "host": h["host"],
-                "name": h.get("name"),
-                "status": "enabled" if h["status"] == "0" else "disabled",
-            }
-            for h in hosts
-        ]
+        limit = max(1, min(int(args.get("limit", 50)), 200))
+        hosts = queries.find_hosts(
+            client, args.get("query"), group=args.get("group"), limit=limit + 1
+        )
+        has_more = len(hosts) > limit
+        return {
+            "shown": min(len(hosts), limit),
+            "has_more": has_more,
+            "hosts": [
+                {
+                    "hostid": h["hostid"],
+                    "host": h["host"],
+                    "name": h.get("name"),
+                    "status": "enabled" if h["status"] == "0" else "disabled",
+                }
+                for h in hosts[:limit]
+            ],
+        }
 
     if name == "get_problems":
         hostid = None
         if args.get("host"):
             hostid = _resolve_host(client, str(args["host"]))["hostid"]
+        groupids = None
+        if args.get("group"):
+            groups = queries.find_groups(client, str(args["group"]))
+            if not groups:
+                return {"error": f"group '{args['group']}' not found"}
+            groupids = [g["groupid"] for g in groups]
         problems = queries.get_problems(
             client,
             hostid=hostid,
+            groupids=groupids,
             min_severity=args.get("severity"),
         )
         return [
@@ -300,9 +354,13 @@ def _dispatch(name: str, args: dict[str, Any], client: ZabbixClient) -> Any:
 
     if name == "list_items":
         host = _resolve_host(client, str(args["host"]))
-        items = queries.find_items(client, host["hostid"], args.get("query"))
+        limit = max(1, min(int(args.get("limit", 50)), 300))
+        items = queries.find_items(client, host["hostid"], args.get("query"), limit=limit + 1)
+        has_more = len(items) > limit
         return {
             "host": host["host"],
+            "shown": min(len(items), limit),
+            "has_more": has_more,
             "items": [
                 {
                     "name": i["name"],
@@ -310,7 +368,7 @@ def _dispatch(name: str, args: dict[str, Any], client: ZabbixClient) -> Any:
                     "units": i["units"],
                     "last_value": i.get("lastvalue"),
                 }
-                for i in items
+                for i in items[:limit]
             ],
         }
 
@@ -325,6 +383,8 @@ def _dispatch(name: str, args: dict[str, Any], client: ZabbixClient) -> Any:
             hours=hours,
             max_points=max_points,
             compare=bool(args.get("compare", False)),
+            time_from=_parse_time(args.get("from")),
+            time_till=_parse_time(args.get("to")),
         )
         payload: dict[str, Any] = {
             "host": host["host"],
@@ -358,7 +418,13 @@ def _dispatch(name: str, args: dict[str, Any], client: ZabbixClient) -> Any:
         if args.get("host"):
             hostid = _resolve_host(client, str(args["host"]))["hostid"]
         hours = min(float(args.get("hours", 24)), 168.0)
-        events = queries.get_events(client, hours=hours, hostid=hostid)
+        events = queries.get_events(
+            client,
+            hours=hours,
+            hostid=hostid,
+            time_from=_parse_time(args.get("from")),
+            time_till=_parse_time(args.get("to")),
+        )
         return [
             {
                 "time": _iso(e["clock"]),
@@ -407,6 +473,23 @@ def _dispatch(name: str, args: dict[str, Any], client: ZabbixClient) -> Any:
     raise ValueError(f"unknown tool: {name}")
 
 
+def _parse_time(value: Any) -> int | None:
+    """Accept unix timestamp or ISO 8601 (e.g. '2026-12-03T18:00')."""
+    if value in (None, ""):
+        return None
+    text = str(value).strip()
+    try:
+        return int(float(text))
+    except ValueError:
+        pass
+    try:
+        return int(datetime.fromisoformat(text).timestamp())
+    except ValueError as exc:
+        raise ValueError(
+            f"invalid time '{value}': expected ISO 8601 like '2026-12-03T18:00'"
+        ) from exc
+
+
 def _resolve_host(client: ZabbixClient, name: str) -> dict[str, Any]:
     hosts = queries.find_hosts(client, name)
     exact = [h for h in hosts if h["host"] == name or h.get("name") == name]
@@ -429,7 +512,18 @@ def _resolve_item(client: ZabbixClient, hostid: str, name: str) -> dict[str, Any
     if len(items) == 1:
         return items[0]
     if not items:
-        raise ValueError(f"item '{name}' not found on this host")
+        # Give the model alternatives so it can retry with a real metric name.
+        available = queries.find_items(client, hostid, limit=500)
+        words = {w.lower() for w in name.replace("_", " ").split() if len(w) > 3}
+        similar = [
+            i["name"]
+            for i in available
+            if words & {w.lower() for w in i["name"].replace("_", " ").split()}
+        ]
+        hint = similar[:15] or [i["name"] for i in available[:15]]
+        raise ValueError(
+            f"item '{name}' not found on this host. Available metrics: " + ", ".join(hint)
+        )
     raise ValueError(
         f"item '{name}' is ambiguous: " + ", ".join(i["name"] for i in items[:10])
     )

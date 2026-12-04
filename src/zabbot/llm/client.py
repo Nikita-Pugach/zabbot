@@ -19,9 +19,11 @@ class LLMClient:
         model: str,
         *,
         timeout: float = 180.0,
+        temperature: float = 0.2,
     ) -> None:
         self._base_url = base_url.rstrip("/")
         self._model = model
+        self._temperature = temperature
         self._http = httpx.Client(
             timeout=timeout,
             headers={
@@ -59,6 +61,7 @@ class LLMClient:
             "model": self._model,
             "messages": messages,
             "max_tokens": max_tokens,
+            "temperature": self._temperature,
         }
         if tools:
             payload["tools"] = tools

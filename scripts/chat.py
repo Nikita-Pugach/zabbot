@@ -14,9 +14,10 @@ from zabbot.llm.client import LLMClient, LLMError
 from zabbot.zabbix.client import ZabbixClient
 
 
-def show_tool(name: str, arguments: str, result: str) -> None:
+def show_tool(name: str, arguments: str, result: str, reused: bool = False) -> None:
     preview = result if len(result) <= 160 else result[:160] + "…"
-    print(f"  [tool] {name}({arguments})")
+    marker = " (cached)" if reused else ""
+    print(f"  [tool] {name}({arguments}){marker}")
     print(f"         -> {preview}")
 
 

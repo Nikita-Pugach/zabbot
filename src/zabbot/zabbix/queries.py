@@ -79,10 +79,11 @@ def get_problems(
     client: ZabbixClient,
     *,
     hostid: str | None = None,
+    groupids: list[str] | None = None,
     min_severity: int | None = None,
     limit: int = 50,
 ) -> list[dict[str, Any]]:
-    """Currently open problems, optionally filtered by host and severity."""
+    """Currently open problems, optionally filtered by host, group and severity."""
     params: dict[str, Any] = {
         "output": ["eventid", "name", "severity", "clock", "acknowledged", "objectid"],
         "recent": True,
@@ -92,6 +93,8 @@ def get_problems(
     }
     if hostid:
         params["hostids"] = [hostid]
+    if groupids:
+        params["groupids"] = groupids
     if min_severity is not None:
         params["severities"] = list(range(int(min_severity), 6))
 
@@ -119,12 +122,18 @@ def get_events(
     hours: float = 24.0,
     hostid: str | None = None,
     limit: int = 50,
+    time_from: int | None = None,
+    time_till: int | None = None,
 ) -> list[dict[str, Any]]:
     """Recent events (problem/recovery), newest first."""
-    now = int(time.time())
+    now = int(time_till) if time_till is not None else int(time.time())
+    start = int(time_from) if time_from is not None else int(now - hours * 3600)
+    if start >= now:
+        raise ValueError("'from' must be earlier than 'to'")
+
     params: dict[str, Any] = {
         "output": ["eventid", "clock", "name", "severity", "value"],
-        "time_from": int(now - hours * 3600),
+        "time_from": start,
         "time_till": now,
         "sortfield": ["clock"],
         "sortorder": "DESC",
@@ -205,22 +214,44 @@ def get_host_status(client: ZabbixClient, hostid: str) -> dict[str, Any]:
     for label, key in KEY_METRICS.items():
         match = next((i for i in items if i["key_"] == key), None)
         if match:
-            metrics[label] = {
+            raw = match.get("lastvalue") or None
+            entry: dict[str, Any] = {
                 "name": match["name"],
-                "value": match.get("lastvalue") or None,
+                "value": raw,
                 "units": match["units"],
             }
+            # Small models confuse units, so give them ready-to-use strings.
+            try:
+                number = float(raw)  # type: ignore[arg-type]
+            except (TypeError, ValueError):
+                number = None
+            if number is not None:
+                entry["value"] = round(number, 2)
+                entry["display"] = f"{round(number, 2)} {match['units']}".strip()
+                if label == "uptime":
+                    hours = round(number / 3600, 1)
+                    entry["value_hours"] = hours
+                    entry["display"] = f"{int(number)} секунд = {hours} ч"
+            metrics[label] = entry
 
     # Filesystem items are discovered per mount, so pick "/" when present.
     disk = _pick_disk_item(items)
     if disk:
         mount, item = disk
-        metrics["disk"] = {
+        raw_disk = item.get("lastvalue") or None
+        disk_entry: dict[str, Any] = {
             "name": item["name"],
             "mount": mount,
-            "value": item.get("lastvalue") or None,
+            "value": raw_disk,
             "units": item["units"],
         }
+        try:
+            disk_number = float(raw_disk)  # type: ignore[arg-type]
+            disk_entry["value"] = round(disk_number, 2)
+            disk_entry["display"] = f"{round(disk_number, 2)} %"
+        except (TypeError, ValueError):
+            pass
+        metrics["disk"] = disk_entry
 
     interfaces = [
         {"available": i.get("available"), "error": i.get("error")}
@@ -262,21 +293,28 @@ def get_history(
     max_points: int = 60,
     mode: str = "avg",
     compare: bool = False,
+    time_from: int | None = None,
+    time_till: int | None = None,
 ) -> dict[str, Any]:
     """Return history of an item, downsampled to at most ``max_points``.
 
-    With ``compare=True`` the same-length previous period is fetched too,
-    so the caller can compute a delta.
+    The window is either absolute (``time_from``/``time_till``, unix seconds)
+    or relative to now (``hours``). With ``compare=True`` the previous period
+    of the same length is fetched too, so the caller can compute a delta.
     """
-    now = int(time.time())
-    start = int(now - hours * 3600)
-    fetch_from = int(start - hours * 3600) if compare else start
+    now = int(time_till) if time_till is not None else int(time.time())
+    start = int(time_from) if time_from is not None else int(now - hours * 3600)
+    if start >= now:
+        raise ValueError("'from' must be earlier than 'to'")
+
+    span = now - start
+    fetch_from = start - span if compare else start
     value_type = int(item.get("value_type", 0))
 
     # History keeps raw values for ~7 days, trends keep hourly aggregates
     # for ~365 days. Long ranges must use trends, otherwise we silently
     # return "no data" while the data exists.
-    use_trends = value_type in NUMERIC_TYPES and hours > 72
+    use_trends = value_type in NUMERIC_TYPES and span > 72 * 3600
     if use_trends:
         rows = _fetch_trends(client, item["itemid"], fetch_from, now)
         source = "trends (hourly aggregates)"
