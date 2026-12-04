@@ -16,8 +16,9 @@ class Settings(BaseSettings):
     zabbix_user: str | None = None
     zabbix_password: str | None = None
 
-    # LLM (not used yet)
-    llm_provider: str = "openai"
+    # LLM (OpenAI-compatible providers)
+    llm_provider: str = "openrouter"
+    llm_base_url: str = "https://openrouter.ai/api/v1"
     llm_model: str | None = None
     llm_api_key: str | None = None
 
