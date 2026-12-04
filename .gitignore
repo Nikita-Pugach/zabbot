@@ -34,6 +34,8 @@ data/
 *.db
 *.log
 logs/
+dev/*_run.md
+dev/vision_run*.md
 charts/
 *.png
 *.jpg

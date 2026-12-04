@@ -33,7 +33,7 @@ QUESTIONS = [
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     settings = Settings()  # type: ignore[call-arg]
-    out = pathlib.Path("dev/vision_run.md")
+    out = pathlib.Path(f"dev/vision_run_{settings.llm_model.replace(':', '_')}.md")
     lines: list[str] = [f"# Прогон эталонных вопросов, модель {settings.llm_model}\n"]
 
     with ZabbixClient(settings.zabbix_url, token=settings.zabbix_token) as zabbix, LLMClient(

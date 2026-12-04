@@ -18,7 +18,7 @@ class LLMClient:
         api_key: str,
         model: str,
         *,
-        timeout: float = 180.0,
+        timeout: float = 600.0,
         temperature: float = 0.2,
     ) -> None:
         self._base_url = base_url.rstrip("/")

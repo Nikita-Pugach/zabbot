@@ -26,7 +26,42 @@ SYSTEM_PROMPT = """Ты — ассистент по мониторингу ин�
 7. Если вопрос про конкретный хост — вызывай get_host_status. Сводку по инфраструктуре
    (get_availability_summary) бери только когда спрашивают про всю систему сразу.
 8. Не вставляй ссылки на изображения и markdown-картинки: графики появятся отдельным блоком.
+9. Если инструмент сообщает, что хост не найден — значит его нет в мониторинге.
+   Не предполагай аварию и не выдумывай причину: так и скажи.
 """
+
+def _pct_values(text: str) -> list[float]:
+    return [float(v.replace(",", ".")) for v in re.findall(r"(\d+(?:[.,]\d+)?)\s*%", text)]
+
+
+def _all_numbers(text: str) -> list[float]:
+    return [float(v.replace(",", ".")) for v in re.findall(r"-?\d+(?:[.,]\d+)?", text)]
+
+
+def _unsupported_percentages(answer: str, results: list[str]) -> list[float]:
+    """Percentages in the answer that do not appear in the tool output."""
+    if not results:
+        return []
+    data = _all_numbers(" ".join(results))
+    bad: list[float] = []
+    for value in _pct_values(answer):
+        if not any(abs(value - d) <= max(0.05, abs(d) * 0.02) for d in data):
+            bad.append(value)
+    return bad[:3]
+
+
+def _guard_missing_host(answer: str, results: list[str]) -> str:
+    """Never let the model invent a failure for a host that is not monitored."""
+    if not any("не найден в мониторинге" in result for result in results):
+        return answer
+    lowered = answer.lower()
+    if any(word in lowered for word in ("сбой", "упал", "авари", "ошибк", "недоступ")):
+        return (
+            "Этот хост не найден в мониторинге — он не отслеживается, "
+            "поэтому данных о его состоянии и причинах сбоя нет."
+        )
+    return answer
+
 
 def _clean(text: str) -> str:
     """Strip invented image links and never return an empty answer."""
@@ -79,13 +114,40 @@ class Agent:
 
         # Per-question memo: never run the same tool twice with same arguments.
         memo: dict[tuple[str, str], str] = {}
+        results_text: list[str] = []
+        checked = False
 
         for _ in range(self._max_steps):
             message = self._llm.chat(messages, tools.tool_definitions())
 
             tool_calls = message.get("tool_calls") or []
             if not tool_calls:
-                return _clean((message.get("content") or "").strip())
+                text = (message.get("content") or "").strip()
+                if text:
+                    bad = [] if checked else _unsupported_percentages(text, results_text)
+                    if bad:
+                        checked = True
+                        values = ", ".join(f"{value}%" for value in bad)
+                        messages.append({"role": "assistant", "content": text})
+                        messages.append(
+                            {
+                                "role": "user",
+                                "content": (
+                                    f"Значения {values} отсутствуют в данных инструментов. "
+                                    "Перепиши ответ, используя только полученные значения."
+                                ),
+                            }
+                        )
+                        continue
+                    return _clean(_guard_missing_host(text, results_text))
+                # Some small models go silent after a tool error; nudge once.
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": "Сформулируй ответ пользователю по уже полученным данным.",
+                    }
+                )
+                continue
 
             messages.append(
                 {
@@ -115,6 +177,7 @@ class Agent:
 
                 if self._on_tool:
                     self._on_tool(name, arguments, result, reused)
+                results_text.append(result)
                 messages.append(
                     {
                         "role": "tool",

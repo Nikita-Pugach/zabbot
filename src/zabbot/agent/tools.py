@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime
 from typing import Any
 
@@ -354,7 +355,7 @@ def _dispatch(name: str, args: dict[str, Any], client: ZabbixClient) -> Any:
 
     if name == "list_items":
         host = _resolve_host(client, str(args["host"]))
-        limit = max(1, min(int(args.get("limit", 50)), 300))
+        limit = max(1, min(int(args.get("limit", 30)), 300))
         items = queries.find_items(client, host["hostid"], args.get("query"), limit=limit + 1)
         has_more = len(items) > limit
         return {
@@ -498,10 +499,53 @@ def _resolve_host(client: ZabbixClient, name: str) -> dict[str, Any]:
     if len(hosts) == 1:
         return hosts[0]
     if not hosts:
-        raise ValueError(f"host '{name}' not found")
+        raise ValueError(f"Хост «{name}» не найден в мониторинге.")
     raise ValueError(
         f"host '{name}' is ambiguous: " + ", ".join(h["host"] for h in hosts[:10])
     )
+
+
+def _tokens(text: str) -> set[str]:
+    return {w for w in re.split(r"[^a-zа-я0-9]+", text.lower()) if len(w) > 2}
+
+
+# Model says "free memory", Zabbix calls it "Available memory in %".
+SYNONYMS = {
+    "free": {"available", "free"},
+    "used": {"utilization", "used"},
+    "usage": {"utilization", "used"},
+    "traffic": {"bits", "net", "interface"},
+    "ram": {"memory"},
+    "processor": {"cpu"},
+    "disk": {"fs", "space"},
+}
+
+
+def _expand(tokens: set[str]) -> set[str]:
+    expanded = set(tokens)
+    for token in tokens:
+        expanded |= SYNONYMS.get(token, set())
+    return expanded
+
+
+# Words that make an item unlikely unless the user asked about them.
+PENALTY_WORDS = {"swap", "inode", "guest", "steal", "softirq", "interrupt"}
+
+
+def _score_item(query: str, item: dict[str, Any]) -> tuple[int, float]:
+    """Literal word matches weigh more than synonym matches."""
+    query_tokens = _tokens(query)
+    item_tokens = _tokens(item["name"]) | _tokens(item["key_"])
+    literal = len(query_tokens & item_tokens)
+    expanded = len(_expand(query_tokens) & _expand(item_tokens))
+    score = literal * 3 + expanded
+    if query.lower() in item["name"].lower():
+        score += 3
+    if (item_tokens & PENALTY_WORDS) - query_tokens:
+        score -= 3
+    # Tie-break: prefer the shortest name (less unrelated words).
+    closeness = literal / max(len(item_tokens), 1)
+    return score, closeness
 
 
 def _resolve_item(client: ZabbixClient, hostid: str, name: str) -> dict[str, Any]:
@@ -511,19 +555,21 @@ def _resolve_item(client: ZabbixClient, hostid: str, name: str) -> dict[str, Any
         return exact[0]
     if len(items) == 1:
         return items[0]
-    if not items:
-        # Give the model alternatives so it can retry with a real metric name.
-        available = queries.find_items(client, hostid, limit=500)
-        words = {w.lower() for w in name.replace("_", " ").split() if len(w) > 3}
-        similar = [
-            i["name"]
-            for i in available
-            if words & {w.lower() for w in i["name"].replace("_", " ").split()}
-        ]
-        hint = similar[:15] or [i["name"] for i in available[:15]]
-        raise ValueError(
-            f"item '{name}' not found on this host. Available metrics: " + ", ".join(hint)
-        )
+
+    # No match: pick the closest metric by name instead of giving up.
+    available = queries.find_items(client, hostid, limit=500)
+    best: dict[str, Any] | None = None
+    best_key = (0, 0.0)
+    for item in available:
+        key = _score_item(name, item)
+        if key > best_key:
+            best, best_key = item, key
+
+    if best is not None and best_key[0] >= 3:
+        return best
+
+    hint = [i["name"] for i in available[:15]]
     raise ValueError(
-        f"item '{name}' is ambiguous: " + ", ".join(i["name"] for i in items[:10])
+        f"Метрика «{name}» не найдена. Повтори запрос с одним из названий: "
+        + ", ".join(hint)
     )
