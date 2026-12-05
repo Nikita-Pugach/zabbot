@@ -1,0 +1,16 @@
+name: zabbot
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Inside the container "localhost" is the container itself, so the .env
+      # value (meant for local runs) must not leak here.
+      ZABBIX_URL: ${ZABBIX_CONTAINER_URL:-http://host.docker.internal:8080}
+    ports:
+      - "8000:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

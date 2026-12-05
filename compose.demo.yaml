@@ -1,0 +1,13 @@
+# Demo overlay: runs zabbot together with the local Zabbix stand.
+# Usage: docker compose -f compose.demo.yaml up -d --build
+
+include:
+  - compose.yaml
+  - dev/zabbix/docker-compose.yml
+
+services:
+  app:
+    environment:
+      ZABBIX_URL: http://zabbix-web:8080
+    depends_on:
+      - zabbix-web
