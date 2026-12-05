@@ -59,7 +59,43 @@
   .msg.assistant { align-self: flex-start; }
   .body.pending { color: var(--muted); }
   .body.error { color: #ff7b7b; }
+  .body.rendered { white-space: normal; }
+  .body table {
+    border-collapse: collapse;
+    margin: 8px 0;
+    font-size: 14px;
+    display: block;
+    overflow-x: auto;
+  }
+  .body th, .body td {
+    border: 1px solid var(--border);
+    padding: 5px 9px;
+    text-align: left;
+    vertical-align: top;
+  }
+  .body th { background: #1c222c; font-weight: 600; }
+  .body code {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 13px;
+    background: #0b0e13;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 1px 5px;
+  }
+  .body pre {
+    background: #0b0e13;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    overflow-x: auto;
+  }
+  .body pre code { border: 0; padding: 0; background: transparent; }
+  .body ul, .body ol { margin: 6px 0; padding-left: 22px; }
+  .body p { margin: 6px 0; }
+  .body p:first-child { margin-top: 0; }
+  .body p:last-child { margin-bottom: 0; }
   .tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .chart { width: 100%; height: 260px; margin-top: 10px; }
   .tool {
     font-size: 11.5px;
     color: var(--muted);
@@ -117,12 +153,89 @@
   <p id="hint">Например: «покажи состояние zabbix-agent» или «какие хосты в группе Linux servers»</p>
 </main>
 
+<script src="/vendor/marked.min.js"></script>
+<script src="/vendor/echarts.min.js"></script>
 <script>
 const log = document.getElementById("log");
 const form = document.getElementById("form");
 const input = document.getElementById("input");
 const send = document.getElementById("send");
 let history = [];
+const charts = [];
+
+function escapeHtml(text) {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function renderMarkdown(text) {
+  // Escape first so model output cannot inject HTML, then render markdown.
+  const safe = escapeHtml(text);
+  if (window.marked) {
+    try {
+      return marked.parse(safe, { gfm: true, breaks: true });
+    } catch (error) {
+      /* fall back to plain text */
+    }
+  }
+  return safe;
+}
+
+function addChart(messageEl, spec) {
+  const box = document.createElement("div");
+  box.className = "chart";
+  messageEl.appendChild(box);
+  if (!window.echarts) return;
+
+  const chart = echarts.init(box);
+  const series = (spec.series || []).map((item) => ({
+    name: item.name,
+    type: "line",
+    smooth: true,
+    showSymbol: false,
+    lineStyle: { width: 2 },
+    data: (item.points || []).map(([ts, value]) => [ts * 1000, value]),
+  }));
+
+  chart.setOption({
+    backgroundColor: "transparent",
+    animation: false,
+    grid: { left: 56, right: 18, top: series.length > 1 ? 62 : 48, bottom: 34 },
+    title: {
+      text: spec.units ? `${spec.title || ""}, ${spec.units}` : spec.title || "",
+      left: 0,
+      top: 0,
+      textStyle: { color: "#e6e8eb", fontSize: 13, fontWeight: 600 },
+    },
+    tooltip: { trigger: "axis" },
+    legend: series.length > 1 ? { top: 24, textStyle: { color: "#8b94a3" } } : undefined,
+    xAxis: {
+      type: "time",
+      axisLabel: {
+        color: "#8b94a3",
+        hideOverlap: true,
+        formatter: (value) => {
+          const date = new Date(value);
+          const hh = String(date.getHours()).padStart(2, "0");
+          const mm = String(date.getMinutes()).padStart(2, "0");
+          return `${hh}:${mm}`;
+        },
+      },
+      axisLine: { lineStyle: { color: "#262c36" } },
+    },
+    yAxis: {
+      type: "value",
+      axisLabel: { color: "#8b94a3" },
+      splitLine: { lineStyle: { color: "#1c222c" } },
+    },
+    series,
+  });
+
+  charts.push(chart);
+  log.scrollTop = log.scrollHeight;
+}
 
 function addMessage(role, text) {
   const el = document.createElement("div");
@@ -198,10 +311,13 @@ form.addEventListener("submit", async (event) => {
 
         if (payload.type === "tool") {
           addTool(tools, payload.name, payload.arguments);
+        } else if (payload.type === "chart") {
+          addChart(el, payload.spec);
         } else if (payload.type === "answer") {
           answer = payload.text;
           body.classList.remove("pending");
-          body.textContent = answer;
+          body.classList.add("rendered");
+          body.innerHTML = renderMarkdown(answer);
           log.scrollTop = log.scrollHeight;
         } else if (payload.type === "error") {
           body.classList.add("error");
@@ -222,6 +338,10 @@ form.addEventListener("submit", async (event) => {
       history = history.slice(-10);
     }
   }
+});
+
+window.addEventListener("resize", () => {
+  charts.forEach((chart) => chart.resize());
 });
 </script>
 </body>

@@ -12,6 +12,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .agent.agent import Agent
@@ -22,6 +23,9 @@ from .zabbix.client import ZabbixClient
 app = FastAPI(title="zabbot", version="0.1.0")
 
 WEB_DIR = Path(__file__).resolve().parents[2] / "web"
+VENDOR_DIR = WEB_DIR / "vendor"
+if VENDOR_DIR.exists():
+    app.mount("/vendor", StaticFiles(directory=VENDOR_DIR), name="vendor")
 
 
 class ChatRequest(BaseModel):

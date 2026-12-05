@@ -304,6 +304,47 @@ def execute(name: str, raw_arguments: str, client: ZabbixClient) -> str:
     return text
 
 
+ALL_HOSTS = {"all", "*", "все", "все хосты", "all hosts", ""}
+
+
+def _history_all_hosts(client: ZabbixClient, args: dict[str, Any]) -> Any:
+    """One metric across every monitored host, for 'show CPU for 24h' style asks."""
+    hours = min(float(args.get("hours", 1)), 168.0)
+    max_points = max(2, min(int(args.get("max_points", 20)), 500))
+    query = str(args["item"])
+
+    hosts = queries.find_hosts(client, None, limit=20)
+    series: list[dict[str, Any]] = []
+    units = ""
+
+    for host in hosts:
+        try:
+            item = _resolve_item(client, host["hostid"], query)
+        except ValueError:
+            continue
+        data = queries.get_history(client, item, hours=hours, max_points=max_points)
+        if not data.get("points"):
+            continue
+        units = units or data.get("units", "")
+        series.append(
+            {
+                "host": host["host"],
+                "item": data["name"],
+                "points": data["points"],
+                "stats": data.get("stats"),
+            }
+        )
+
+    if not series:
+        return {"error": f"Не удалось найти метрику «{query}» ни на одном хосте."}
+    return {
+        "host": "все хосты",
+        "item": query,
+        "units": units,
+        "series": series,
+    }
+
+
 def _dispatch(name: str, args: dict[str, Any], client: ZabbixClient) -> Any:
     if name == "search_hosts":
         limit = max(1, min(int(args.get("limit", 50)), 200))
@@ -374,7 +415,10 @@ def _dispatch(name: str, args: dict[str, Any], client: ZabbixClient) -> Any:
         }
 
     if name == "get_history":
-        host = _resolve_host(client, str(args["host"]))
+        host_arg = str(args.get("host", "")).strip()
+        if host_arg.lower() in ALL_HOSTS:
+            return _history_all_hosts(client, args)
+        host = _resolve_host(client, host_arg)
         item = _resolve_item(client, host["hostid"], str(args["item"]))
         hours = min(float(args.get("hours", 1)), 168.0)
         max_points = max(2, min(int(args.get("max_points", 30)), 500))
@@ -396,13 +440,13 @@ def _dispatch(name: str, args: dict[str, Any], client: ZabbixClient) -> Any:
             "raw_count": series["raw_count"],
             "source": series.get("source"),
             "stats": series.get("stats"),
-            "points": series["points"],
-        }
+            "points": series["points"],        }
         if "previous" in series:
             payload["previous"] = {
                 "from": _iso(series["previous"]["from"]),
                 "to": _iso(series["previous"]["to"]),
                 "stats": series["previous"].get("stats"),
+                "points": series["previous"]["points"],
             }
             payload["change_percent"] = series.get("change_percent")
         return payload
@@ -491,6 +535,28 @@ def _parse_time(value: Any) -> int | None:
         ) from exc
 
 
+TRANSLIT = {
+    "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "e",
+    "ж": "zh", "з": "z", "и": "i", "й": "y", "к": "k", "л": "l", "м": "m",
+    "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u",
+    "ф": "f", "х": "kh", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "shch",
+    "ъ": "", "ы": "y", "ь": "", "э": "e", "ю": "yu", "я": "ya",
+}
+
+
+def _translit(text: str) -> str:
+    return "".join(TRANSLIT.get(ch, ch) for ch in text.lower())
+
+
+def _similarity(left: str, right: str) -> float:
+    from difflib import SequenceMatcher
+
+    def norm(value: str) -> str:
+        return value.lower().replace("-", " ").replace("_", " ").strip()
+
+    return SequenceMatcher(None, norm(left), norm(right)).ratio()
+
+
 def _resolve_host(client: ZabbixClient, name: str) -> dict[str, Any]:
     hosts = queries.find_hosts(client, name)
     exact = [h for h in hosts if h["host"] == name or h.get("name") == name]
@@ -499,9 +565,24 @@ def _resolve_host(client: ZabbixClient, name: str) -> dict[str, Any]:
     if len(hosts) == 1:
         return hosts[0]
     if not hosts:
-        raise ValueError(f"Хост «{name}» не найден в мониторинге.")
+        # Users type Russian; hosts are Latin. Try transliteration and fuzzy match.
+        available = queries.find_hosts(client, None)
+        transliterated = _translit(name)
+        scored: list[tuple[float, dict[str, Any]]] = []
+        for host in available:
+            score = max(
+                _similarity(name, host["host"]),
+                _similarity(transliterated, host["host"]),
+                _similarity(transliterated, host.get("name") or ""),
+            )
+            scored.append((score, host))
+        scored.sort(key=lambda pair: pair[0], reverse=True)
+        if scored and scored[0][0] >= 0.6:
+            return scored[0][1]
+        names = ", ".join(h["host"] for h in available[:15])
+        raise ValueError(f"Хост «{name}» не найден. Доступные хосты: {names}")
     raise ValueError(
-        f"host '{name}' is ambiguous: " + ", ".join(h["host"] for h in hosts[:10])
+        f"Хост «{name}» неоднозначен: " + ", ".join(h["host"] for h in hosts[:10])
     )
 
 

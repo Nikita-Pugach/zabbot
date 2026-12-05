@@ -20,7 +20,8 @@ SYSTEM_PROMPT = """Ты — ассистент по мониторингу ин�
 2. Если хоста или метрики нет — скажи об этом прямо, не подставляй похожие.
 3. Отвечай на русском языке. Ответ на другом языке считается ошибкой.
 4. Единицы измерения бери из данных: если значение в секундах, не называй его часами;
-   проценты не умножай на сто. Пересчитывай аккуратно.
+   проценты не умножай на сто. Пересчитывай аккуратно. Подпись метрики бери из поля
+   label, готовое значение — из display. Не переставляй подписи между метриками.
 5. Логи приложений в Zabbix не хранятся — если спрашивают о них, так и скажи.
 6. Не вызывай один и тот же инструмент дважды с одинаковыми аргументами.
 7. Если вопрос про конкретный хост — вызывай get_host_status. Сводку по инфраструктуре
@@ -28,6 +29,12 @@ SYSTEM_PROMPT = """Ты — ассистент по мониторингу ин�
 8. Не вставляй ссылки на изображения и markdown-картинки: графики появятся отдельным блоком.
 9. Если инструмент сообщает, что хост не найден — значит его нет в мониторинге.
    Не предполагай аварию и не выдумывай причину: так и скажи.
+10. Не угадывай имя хоста. Если пользователь назвал хост не точно (по-русски, сокращённо,
+    с опечаткой) — сначала вызови search_hosts и выбери из результата.
+11. Если просят показать график или динамику метрики — вызови get_history за нужный период
+    и приведи статистику. Сам график построит интерфейс, тебе рисовать не нужно.
+12. Если хост не указан — передай в get_history host="all": будет график по всем хостам.
+    Не придумывай имена хостов и не подставляй случайный.
 """
 
 def _pct_values(text: str) -> list[float]:
@@ -48,6 +55,57 @@ def _unsupported_percentages(answer: str, results: list[str]) -> list[float]:
         if not any(abs(value - d) <= max(0.05, abs(d) * 0.02) for d in data):
             bad.append(value)
     return bad[:3]
+
+
+def _chart_from_result(name: str, result: str) -> dict[str, Any] | None:
+    """Build a chart spec from a successful get_history result."""
+    if name != "get_history":
+        return None
+    try:
+        data = json.loads(result)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(data, dict):
+        return None
+
+    units = data.get("units", "")
+    if data.get("series"):
+        series = [
+            {"name": item.get("host") or "серия", "points": item.get("points") or []}
+            for item in data["series"]
+            if item.get("points")
+        ]
+        if not series:
+            return None
+        return {
+            "title": f"{data.get('item', '')} — {data.get('host', '')}".strip(" —"),
+            "units": units,
+            "series": series,
+        }
+
+    if not data.get("points"):
+        return None
+
+    series = [{"name": data.get("item") or "значение", "points": data["points"]}]
+    previous = data.get("previous") or {}
+    if previous.get("points"):
+        series.append({"name": "предыдущий период", "points": previous["points"]})
+
+    return {
+        "title": f"{data.get('item', '')} — {data.get('host', '')}".strip(" —"),
+        "units": data.get("units", ""),
+        "series": series,
+    }
+
+
+def _contradicts_status(answer: str, results: list[str]) -> bool:
+    """The tool said the host is enabled, but the answer claims it is disabled."""
+    if not any('"status": "enabled"' in result for result in results):
+        return False
+    lowered = answer.lower()
+    if "не отключ" in lowered:
+        return False
+    return "отключ" in lowered or "disabled" in lowered
 
 
 def _guard_missing_host(answer: str, results: list[str]) -> str:
@@ -126,18 +184,22 @@ class Agent:
             if not tool_calls:
                 text = (message.get("content") or "").strip()
                 if text:
-                    bad = [] if checked else _unsupported_percentages(text, results_text)
-                    if bad:
+                    issues: list[str] = []
+                    if not checked:
+                        bad = _unsupported_percentages(text, results_text)
+                        if bad:
+                            values = ", ".join(f"{value}%" for value in bad)
+                            issues.append(f"Значения {values} отсутствуют в данных инструментов.")
+                        if _contradicts_status(text, results_text):
+                            issues.append("Хост включён в мониторинге, но в ответе сказано, что он отключён.")
+                    if issues:
                         checked = True
-                        values = ", ".join(f"{value}%" for value in bad)
                         messages.append({"role": "assistant", "content": text})
                         messages.append(
                             {
                                 "role": "user",
-                                "content": (
-                                    f"Значения {values} отсутствуют в данных инструментов. "
-                                    "Перепиши ответ, используя только полученные значения."
-                                ),
+                                "content": " ".join(issues)
+                                + " Перепиши ответ, опираясь только на данные инструментов.",
                             }
                         )
                         continue
@@ -188,6 +250,9 @@ class Agent:
                             "reused": reused,
                         }
                     )
+                    chart = _chart_from_result(name, result)
+                    if chart:
+                        self._on_event({"type": "chart", "spec": chart})
                 results_text.append(result)
                 messages.append(
                     {

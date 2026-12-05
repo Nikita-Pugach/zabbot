@@ -211,11 +211,18 @@ def get_host_status(client: ZabbixClient, hostid: str) -> dict[str, Any]:
 
     items = find_items(client, hostid)
     metrics: dict[str, Any] = {}
+    labels = {
+        "cpu": "Загрузка CPU",
+        "memory_percent": "Свободная память",
+        "uptime": "Время работы",
+        "disk": "Занято на диске",
+    }
     for label, key in KEY_METRICS.items():
         match = next((i for i in items if i["key_"] == key), None)
         if match:
             raw = match.get("lastvalue") or None
             entry: dict[str, Any] = {
+                "label": labels.get(label, match["name"]),
                 "name": match["name"],
                 "value": raw,
                 "units": match["units"],
@@ -240,6 +247,7 @@ def get_host_status(client: ZabbixClient, hostid: str) -> dict[str, Any]:
         mount, item = disk
         raw_disk = item.get("lastvalue") or None
         disk_entry: dict[str, Any] = {
+            "label": labels["disk"],
             "name": item["name"],
             "mount": mount,
             "value": raw_disk,
