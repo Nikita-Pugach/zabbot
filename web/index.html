@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>zabbot</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161a21;
+    --border: #262c36;
+    --text: #e6e8eb;
+    --muted: #8b94a3;
+    --accent: #4c8dff;
+    --user: #1d2740;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    justify-content: center;
+  }
+  main {
+    width: min(820px, 100vw);
+    padding: 24px 16px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    height: 100vh;
+  }
+  header h1 { margin: 0; font-size: 20px; letter-spacing: .2px; }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  #log {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-right: 4px;
+  }
+  .msg {
+    max-width: 88%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg.user {
+    align-self: flex-end;
+    background: var(--user);
+    border-color: #2b3a5c;
+  }
+  .msg.assistant { align-self: flex-start; }
+  .body.pending { color: var(--muted); }
+  .body.error { color: #ff7b7b; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .tool {
+    font-size: 11.5px;
+    color: var(--muted);
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    padding: 2px 7px;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+  form {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px;
+  }
+  textarea {
+    flex: 1;
+    resize: none;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    outline: none;
+    max-height: 140px;
+    padding: 6px;
+  }
+  button {
+    border: 0;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    font: inherit;
+    padding: 8px 16px;
+    cursor: pointer;
+  }
+  button:disabled { opacity: .45; cursor: default; }
+  #hint { margin: 0; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>zabbot</h1>
+    <p>Спросите о состоянии серверов обычным языком</p>
+  </header>
+
+  <section id="log"></section>
+
+  <form id="form">
+    <textarea id="input" rows="1" placeholder="Что сейчас сломано?"></textarea>
+    <button id="send" type="submit">Отправить</button>
+  </form>
+  <p id="hint">Например: «покажи состояние zabbix-agent» или «какие хосты в группе Linux servers»</p>
+</main>
+
+<script>
+const log = document.getElementById("log");
+const form = document.getElementById("form");
+const input = document.getElementById("input");
+const send = document.getElementById("send");
+let history = [];
+
+function addMessage(role, text) {
+  const el = document.createElement("div");
+  el.className = `msg ${role}`;
+  const body = document.createElement("div");
+  body.className = "body";
+  body.textContent = text || "";
+  el.appendChild(body);
+  log.appendChild(el);
+  log.scrollTop = log.scrollHeight;
+  return { el, body };
+}
+
+function addTool(container, name, args) {
+  const chip = document.createElement("div");
+  chip.className = "tool";
+  chip.textContent = `${name}(${args})`;
+  container.appendChild(chip);
+}
+
+input.addEventListener("input", () => {
+  input.style.height = "auto";
+  input.style.height = `${Math.min(input.scrollHeight, 140)}px`;
+});
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const question = input.value.trim();
+  if (!question) return;
+
+  input.value = "";
+  input.style.height = "auto";
+  send.disabled = true;
+
+  addMessage("user", question);
+  const { el, body } = addMessage("assistant", "думаю…");
+  body.classList.add("pending");
+  const tools = document.createElement("div");
+  tools.className = "tools";
+  el.insertBefore(tools, body);
+
+  let answer = "";
+
+  try {
+    const response = await fetch("/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: question, history }),
+    });
+    if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      let boundary;
+      while ((boundary = buffer.indexOf("\n\n")) >= 0) {
+        const chunk = buffer.slice(0, boundary).trim();
+        buffer = buffer.slice(boundary + 2);
+        if (!chunk.startsWith("data:")) continue;
+
+        let payload;
+        try {
+          payload = JSON.parse(chunk.slice(5).trim());
+        } catch {
+          continue;
+        }
+
+        if (payload.type === "tool") {
+          addTool(tools, payload.name, payload.arguments);
+        } else if (payload.type === "answer") {
+          answer = payload.text;
+          body.classList.remove("pending");
+          body.textContent = answer;
+          log.scrollTop = log.scrollHeight;
+        } else if (payload.type === "error") {
+          body.classList.add("error");
+          body.textContent = `Ошибка: ${payload.message}`;
+        }
+      }
+    }
+  } catch (error) {
+    body.classList.add("error");
+    body.textContent = `Не удалось получить ответ: ${error.message}`;
+  } finally {
+    body.classList.remove("pending");
+    send.disabled = false;
+    input.focus();
+    if (answer) {
+      history.push({ role: "user", content: question });
+      history.push({ role: "assistant", content: answer });
+      history = history.slice(-10);
+    }
+  }
+});
+</script>
+</body>
+</html>
