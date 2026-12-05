@@ -99,11 +99,13 @@ class Agent:
         *,
         max_steps: int = 8,
         on_tool: ToolCallback | None = None,
+        on_event: Callable[[dict[str, Any]], None] | None = None,
     ) -> None:
         self._zabbix = zabbix
         self._llm = llm
         self._max_steps = max_steps
         self._on_tool = on_tool
+        self._on_event = on_event
         self._ttl_cache: dict[tuple[str, str], tuple[float, str]] = {}
 
     def run(self, question: str, history: list[dict[str, Any]] | None = None) -> str:
@@ -177,6 +179,15 @@ class Agent:
 
                 if self._on_tool:
                     self._on_tool(name, arguments, result, reused)
+                if self._on_event:
+                    self._on_event(
+                        {
+                            "type": "tool",
+                            "name": name,
+                            "arguments": arguments,
+                            "reused": reused,
+                        }
+                    )
                 results_text.append(result)
                 messages.append(
                     {
