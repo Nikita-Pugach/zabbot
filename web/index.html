@@ -6,64 +6,187 @@
 <title>zabbot</title>
 <style>
   :root {
-    --bg: #0f1115;
-    --panel: #161a21;
-    --border: #262c36;
-    --text: #e6e8eb;
+    --bg: #0a090c;
+    --panel: #141117;
+    --border: #241f2a;
+    --text: #e7e9ee;
     --muted: #8b94a3;
     --accent: #4c8dff;
-    --user: #1d2740;
+    --user: #221a29;
+    --grad: linear-gradient(135deg, #ffb347 0%, #ff5f9e 55%, #8b5cf6 100%);
+    --warm: #ff8ab3;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
     min-height: 100vh;
-    background: var(--bg);
+    background:
+      radial-gradient(900px 520px at 50% -12%, rgba(255, 122, 168, .07), transparent 70%),
+      radial-gradient(700px 420px at 85% 0%, rgba(255, 179, 71, .04), transparent 70%),
+      var(--bg);
     color: var(--text);
-    font: 15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 15px/1.6 -apple-system, "Segoe UI", Roboto, sans-serif;
     display: flex;
     justify-content: center;
   }
   main {
-    width: min(820px, 100vw);
-    padding: 24px 16px 12px;
+    width: min(880px, 100vw);
+    padding: 20px 20px 14px;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 16px;
     height: 100vh;
   }
-  header h1 { margin: 0; font-size: 20px; letter-spacing: .2px; }
-  header p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 14px;
+    position: relative;
+  }
+  header::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 122, 168, .45), rgba(139, 92, 246, .45), transparent);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 34px; height: 34px;
+    border-radius: 10px;
+    background: var(--grad);
+    display: grid; place-items: center;
+    font-weight: 700; font-size: 16px; color: #fff;
+    box-shadow: 0 4px 16px rgba(255, 95, 158, .35);
+  }
+  .titles h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: .2px; }
+  .titles p { margin: 1px 0 0; color: var(--muted); font-size: 12.5px; }
+
+  button {
+    font: inherit;
+    cursor: pointer;
+    border: 0;
+    border-radius: 10px;
+    background: var(--accent);
+    color: #fff;
+    padding: 9px 16px;
+  }
+  button:disabled { opacity: .45; cursor: default; }
+  button.ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 7px 13px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  button.ghost:hover { color: var(--text); border-color: var(--warm); }
+
+  #empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+    padding-bottom: 40px;
+  }
+  #empty[hidden] { display: none; }
+  #empty h2 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: .2px;
+    background: var(--grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  #empty p { margin: -14px 0 0; color: var(--muted); font-size: 13.5px; }
+  .suggestions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+    width: 100%;
+    max-width: 660px;
+  }
+  .suggestions button {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    text-align: left;
+    padding: 12px 14px;
+    font-size: 13.5px;
+    font-weight: 400;
+    border-radius: 12px;
+    transition: border-color .15s, transform .15s;
+  }
+  .suggestions button:hover {
+    border-color: var(--warm);
+    transform: translateY(-1px);
+    box-shadow: 0 0 0 1px rgba(255, 138, 179, .25), 0 6px 18px rgba(255, 95, 158, .10);
+  }
+
   #log {
     flex: 1;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding-right: 4px;
+    gap: 18px;
+    padding-right: 6px;
+    scroll-behavior: smooth;
   }
   .msg {
-    max-width: 88%;
-    padding: 10px 14px;
-    border-radius: 12px;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    animation: appear .18s ease-out;
+  }
+  @keyframes appear {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+  .msg.user { flex-direction: row-reverse; }
+  .avatar {
+    flex: 0 0 auto;
+    width: 30px; height: 30px;
+    border-radius: 9px;
+    background: #1a1520;
+    color: #d9b6c9;
+    display: grid; place-items: center;
+    font-size: 12.5px; font-weight: 700;
+    border: 1px solid #2e2433;
+  }
+  .msg.user .avatar {
+    background: var(--grad);
+    color: #fff;
+    border-color: transparent;
+    box-shadow: 0 3px 10px rgba(255, 95, 158, .28);
+  }
+  .content { min-width: 0; max-width: 100%; }
+  .msg.user .content { max-width: 80%; }
+  .bubble {
+    padding: 12px 16px;
+    border-radius: 14px;
     background: var(--panel);
     border: 1px solid var(--border);
     white-space: pre-wrap;
     word-break: break-word;
   }
-  .msg.user {
-    align-self: flex-end;
-    background: var(--user);
-    border-color: #2b3a5c;
+  .msg.user .bubble {
+    background: linear-gradient(140deg, #2b1f34, #1d1826);
+    border-color: #3a2d45;
   }
-  .msg.assistant { align-self: flex-start; }
   .body.pending { color: var(--muted); }
   .body.error { color: #ff7b7b; }
   .body.rendered { white-space: normal; }
   .body table {
     border-collapse: collapse;
     margin: 8px 0;
-    font-size: 14px;
+    font-size: 13.5px;
     display: block;
     overflow-x: auto;
   }
@@ -73,7 +196,7 @@
     text-align: left;
     vertical-align: top;
   }
-  .body th { background: #1c222c; font-weight: 600; }
+  .body th { background: #1b212a; font-weight: 600; }
   .body code {
     font-family: ui-monospace, Consolas, monospace;
     font-size: 13px;
@@ -94,24 +217,61 @@
   .body p { margin: 6px 0; }
   .body p:first-child { margin-top: 0; }
   .body p:last-child { margin-bottom: 0; }
-  .tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-  .chart { width: 100%; height: 260px; margin-top: 10px; }
+
+  details.tools {
+    margin-bottom: 10px;
+    border: 1px dashed var(--border);
+    border-radius: 9px;
+    padding: 6px 10px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  details.tools summary { cursor: pointer; list-style: none; }
+  details.tools summary::-webkit-details-marker { display: none; }
+  details.tools summary::before { content: "▸ "; }
+  details.tools[open] summary::before { content: "▾ "; }
+  .tool-list { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
   .tool {
+    font-family: ui-monospace, Consolas, monospace;
     font-size: 11.5px;
     color: var(--muted);
-    border: 1px dashed var(--border);
-    border-radius: 6px;
-    padding: 2px 7px;
-    font-family: ui-monospace, Consolas, monospace;
+    word-break: break-all;
   }
+  .chart { width: 100%; height: 260px; margin-top: 10px; }
+
+  .meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+    padding: 0 2px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .msg.user .meta { justify-content: flex-end; }
+  .meta button {
+    background: none;
+    border: 0;
+    color: var(--muted);
+    font-size: 11px;
+    padding: 0;
+    border-radius: 0;
+  }
+  .meta button:hover { color: var(--text); }
+
   form {
     display: flex;
-    gap: 8px;
     align-items: flex-end;
+    gap: 8px;
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 8px;
+    border-radius: 16px;
+    padding: 8px 8px 8px 14px;
+    transition: border-color .15s;
+  }
+  form:focus-within {
+    border-color: var(--warm);
+    box-shadow: 0 0 0 3px rgba(255, 138, 179, .12);
   }
   textarea {
     flex: 1;
@@ -121,36 +281,52 @@
     color: var(--text);
     font: inherit;
     outline: none;
-    max-height: 140px;
-    padding: 6px;
+    max-height: 160px;
+    padding: 8px 0;
   }
-  button {
-    border: 0;
-    border-radius: 8px;
-    background: var(--accent);
-    color: #fff;
-    font: inherit;
-    padding: 8px 16px;
-    cursor: pointer;
+  button.send {
+    width: 38px; height: 38px;
+    padding: 0;
+    border-radius: 11px;
+    display: grid; place-items: center;
+    flex: 0 0 auto;
+    background: var(--grad);
+    box-shadow: 0 4px 14px rgba(255, 95, 158, .28);
   }
-  button:disabled { opacity: .45; cursor: default; }
-  #hint { margin: 0; color: var(--muted); font-size: 12px; }
+  button.send svg { width: 18px; height: 18px; }
+  #hint { margin: 0; color: var(--muted); font-size: 11.5px; text-align: center; }
 </style>
 </head>
 <body>
 <main>
   <header>
-    <h1>zabbot</h1>
-    <p>Спросите о состоянии серверов обычным языком</p>
+    <div class="brand">
+      <div class="logo">z</div>
+      <div class="titles">
+        <h1>zabbot</h1>
+        <p>мониторинг Zabbix обычным языком</p>
+      </div>
+    </div>
+    <button id="new-chat" class="ghost" type="button">Новый чат</button>
   </header>
+
+  <section id="empty">
+    <h2>Чем помочь?</h2>
+    <p>Спросите о состоянии серверов - отвечу данными из Zabbix</p>
+    <div id="suggestions" class="suggestions"></div>
+  </section>
 
   <section id="log"></section>
 
   <form id="form">
-    <textarea id="input" rows="1" placeholder="Что сейчас сломано?"></textarea>
-    <button id="send" type="submit">Отправить</button>
+    <textarea id="input" rows="1" placeholder="Спросите про серверы, метрики или проблемы…"></textarea>
+    <button id="send" class="send" type="submit" title="Отправить">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 12h15"></path><path d="M13 6l6 6-6 6"></path>
+      </svg>
+    </button>
   </form>
-  <p id="hint">Например: «покажи состояние zabbix-agent» или «какие хосты в группе Linux servers»</p>
+  <p id="hint">Enter - отправить, Shift+Enter - новая строка</p>
 </main>
 
 <script src="/vendor/marked.min.js"></script>
@@ -160,8 +336,40 @@ const log = document.getElementById("log");
 const form = document.getElementById("form");
 const input = document.getElementById("input");
 const send = document.getElementById("send");
-let history = [];
+const empty = document.getElementById("empty");
+const suggestions = document.getElementById("suggestions");
+const newChat = document.getElementById("new-chat");
 const charts = [];
+let history = [];
+
+const EXAMPLES = [
+  "Что сейчас сломано?",
+  "Покажи состояние zabbix-agent",
+  "График CPU за 24 часа",
+  "Какие хосты в группе Linux servers?",
+];
+
+function buildSuggestions() {
+  suggestions.innerHTML = "";
+  EXAMPLES.forEach((text) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = text;
+    button.addEventListener("click", () => {
+      input.value = text;
+      form.dispatchEvent(new Event("submit", { cancelable: true }));
+    });
+    suggestions.appendChild(button);
+  });
+}
+
+function setEmpty(visible) {
+  empty.hidden = !visible;
+}
+
+function now() {
+  return new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+}
 
 function escapeHtml(text) {
   return text
@@ -171,7 +379,6 @@ function escapeHtml(text) {
 }
 
 function renderMarkdown(text) {
-  // Escape first so model output cannot inject HTML, then render markdown.
   const safe = escapeHtml(text);
   if (window.marked) {
     try {
@@ -183,10 +390,10 @@ function renderMarkdown(text) {
   return safe;
 }
 
-function addChart(messageEl, spec) {
+function addChart(bubble, spec) {
   const box = document.createElement("div");
   box.className = "chart";
-  messageEl.appendChild(box);
+  bubble.appendChild(box);
   if (!window.echarts) return;
 
   const chart = echarts.init(box);
@@ -207,7 +414,7 @@ function addChart(messageEl, spec) {
       text: spec.units ? `${spec.title || ""}, ${spec.units}` : spec.title || "",
       left: 0,
       top: 0,
-      textStyle: { color: "#e6e8eb", fontSize: 13, fontWeight: 600 },
+      textStyle: { color: "#e7e9ee", fontSize: 13, fontWeight: 600 },
     },
     tooltip: { trigger: "axis" },
     legend: series.length > 1 ? { top: 24, textStyle: { color: "#8b94a3" } } : undefined,
@@ -223,12 +430,12 @@ function addChart(messageEl, spec) {
           return `${hh}:${mm}`;
         },
       },
-      axisLine: { lineStyle: { color: "#262c36" } },
+      axisLine: { lineStyle: { color: "#241f2a" } },
     },
     yAxis: {
       type: "value",
       axisLabel: { color: "#8b94a3" },
-      splitLine: { lineStyle: { color: "#1c222c" } },
+      splitLine: { lineStyle: { color: "#191420" } },
     },
     series,
   });
@@ -237,45 +444,132 @@ function addChart(messageEl, spec) {
   log.scrollTop = log.scrollHeight;
 }
 
+function pluralTools(count) {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return "инструмент";
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "инструмента";
+  return "инструментов";
+}
+
 function addMessage(role, text) {
   const el = document.createElement("div");
   el.className = `msg ${role}`;
+
+  const avatar = document.createElement("div");
+  avatar.className = "avatar";
+  avatar.textContent = role === "user" ? "вы" : "z";
+
+  const content = document.createElement("div");
+  content.className = "content";
+
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+
   const body = document.createElement("div");
   body.className = "body";
   body.textContent = text || "";
-  el.appendChild(body);
+  bubble.appendChild(body);
+
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  const time = document.createElement("span");
+  time.textContent = now();
+  meta.appendChild(time);
+
+  let copyButton = null;
+  if (role === "assistant") {
+    copyButton = document.createElement("button");
+    copyButton.type = "button";
+    copyButton.textContent = "копировать";
+    copyButton.hidden = true;
+    copyButton.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(el.dataset.raw || "");
+        copyButton.textContent = "скопировано";
+        setTimeout(() => (copyButton.textContent = "копировать"), 1500);
+      } catch (error) {
+        copyButton.textContent = "не вышло";
+      }
+    });
+    meta.appendChild(copyButton);
+  }
+
+  content.appendChild(bubble);
+  content.appendChild(meta);
+  el.appendChild(avatar);
+  el.appendChild(content);
   log.appendChild(el);
+
+  setEmpty(false);
   log.scrollTop = log.scrollHeight;
-  return { el, body };
+  return { el, bubble, body, copyButton };
 }
 
-function addTool(container, name, args) {
+let toolBox = null;
+let toolCount = 0;
+
+function addTool(name, args) {
+  if (!toolBox) {
+    toolBox = document.createElement("details");
+    toolBox.className = "tools";
+    const summary = document.createElement("summary");
+    summary.textContent = "Использован 1 инструмент";
+    toolBox.appendChild(summary);
+    const list = document.createElement("div");
+    list.className = "tool-list";
+    toolBox.appendChild(list);
+    toolBox.list = list;
+    toolBox.summaryEl = summary;
+  }
+  toolCount += 1;
+  toolBox.summaryEl.textContent = `Использовано ${toolCount} ${pluralTools(toolCount)}`;
   const chip = document.createElement("div");
   chip.className = "tool";
   chip.textContent = `${name}(${args})`;
-  container.appendChild(chip);
+  toolBox.list.appendChild(chip);
+}
+
+function resetChat() {
+  log.innerHTML = "";
+  history = [];
+  charts.forEach((chart) => chart.dispose());
+  charts.length = 0;
+  toolBox = null;
+  toolCount = 0;
+  setEmpty(true);
+  input.focus();
 }
 
 input.addEventListener("input", () => {
   input.style.height = "auto";
-  input.style.height = `${Math.min(input.scrollHeight, 140)}px`;
+  input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
 });
+
+input.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+  }
+});
+
+newChat.addEventListener("click", resetChat);
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const question = input.value.trim();
-  if (!question) return;
+  if (!question || send.disabled) return;
 
   input.value = "";
   input.style.height = "auto";
   send.disabled = true;
+  setEmpty(false);
 
   addMessage("user", question);
-  const { el, body } = addMessage("assistant", "думаю…");
+  const { el, bubble, body, copyButton } = addMessage("assistant", "думаю…");
   body.classList.add("pending");
-  const tools = document.createElement("div");
-  tools.className = "tools";
-  el.insertBefore(tools, body);
+  toolBox = null;
+  toolCount = 0;
 
   let answer = "";
 
@@ -310,15 +604,21 @@ form.addEventListener("submit", async (event) => {
         }
 
         if (payload.type === "tool") {
-          addTool(tools, payload.name, payload.arguments);
+          addTool(payload.name, payload.arguments);
+          if (toolCount === 1) {
+            // Insert the collapsible block above the answer text.
+            bubble.insertBefore(toolBox, body);
+          }
         } else if (payload.type === "chart") {
-          addChart(el, payload.spec);
+          addChart(bubble, payload.spec);
         } else if (payload.type === "answer") {
           answer = payload.text;
           body.classList.remove("pending");
           body.classList.add("rendered");
           body.innerHTML = renderMarkdown(answer);
-          log.scrollTop = log.scrollHeight;
+          el.dataset.raw = answer;
+          if (copyButton) copyButton.hidden = false;
+          log.scrollTo({ top: log.scrollHeight, behavior: "smooth" });
         } else if (payload.type === "error") {
           body.classList.add("error");
           body.textContent = `Ошибка: ${payload.message}`;
@@ -343,6 +643,10 @@ form.addEventListener("submit", async (event) => {
 window.addEventListener("resize", () => {
   charts.forEach((chart) => chart.resize());
 });
+
+buildSuggestions();
+setEmpty(true);
+input.focus();
 </script>
 </body>
 </html>
