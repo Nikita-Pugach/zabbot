@@ -35,6 +35,11 @@ SYSTEM_PROMPT = """Ты — ассистент по мониторингу ин�
     и приведи статистику. Сам график построит интерфейс, тебе рисовать не нужно.
 12. Если хост не указан — передай в get_history host="all": будет график по всем хостам.
     Не придумывай имена хостов и не подставляй случайный.
+13. На приветствия и общие вопросы («как дела», «ты как», «всё ли хорошо») ответь коротко
+    и дружелюбно, затем предложи или сразу покажи краткую сводку мониторинга.
+    Не утверждай «всё в порядке», пока не проверил данные.
+14. Не извиняйся за непонимание. Если сообщение короткое или непонятное — ответь дружелюбно
+    и предложи конкретные варианты: состояние хостов, открытые проблемы, график метрики.
 """
 
 def _pct_values(text: str) -> list[float]:
@@ -96,6 +101,15 @@ def _chart_from_result(name: str, result: str) -> dict[str, Any] | None:
         "units": data.get("units", ""),
         "series": series,
     }
+
+
+def _claims_without_data(answer: str, results: list[str]) -> bool:
+    """The model asserts monitoring facts without calling a single tool."""
+    if results:
+        return False
+    lowered = answer.lower()
+    markers = ("в порядке", "проблем нет", "все хосты", "доступн", "мониторинг", "инфраструктур")
+    return any(marker in lowered for marker in markers)
 
 
 def _contradicts_status(answer: str, results: list[str]) -> bool:
@@ -192,6 +206,12 @@ class Agent:
                             issues.append(f"Значения {values} отсутствуют в данных инструментов.")
                         if _contradicts_status(text, results_text):
                             issues.append("Хост включён в мониторинге, но в ответе сказано, что он отключён.")
+                        if _claims_without_data(text, results_text):
+                            issues.append(
+                                "Ты говоришь о состоянии мониторинга, но не вызывал инструменты. "
+                                "Вызови get_availability_summary, затем ответь коротко, "
+                                "дружелюбно и с фактом из данных."
+                            )
                     if issues:
                         checked = True
                         messages.append({"role": "assistant", "content": text})
