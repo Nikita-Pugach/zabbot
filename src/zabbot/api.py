@@ -38,6 +38,21 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/info")
+def info() -> dict[str, str]:
+    settings = Settings()  # type: ignore[call-arg]
+    return {
+        "provider": settings.llm_provider,
+        "model": settings.llm_model or "",
+        "zabbix_url": settings.zabbix_url,
+    }
+
+
+@app.get("/favicon.svg")
+def favicon() -> FileResponse:
+    return FileResponse(WEB_DIR / "favicon.svg", media_type="image/svg+xml")
+
+
 @app.get("/")
 def index() -> FileResponse:
     page = WEB_DIR / "index.html"

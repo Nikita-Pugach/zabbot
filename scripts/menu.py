@@ -26,6 +26,8 @@ ZABBIX_COMPOSE = ROOT / "dev" / "zabbix" / "docker-compose.yml"
 
 ZABBIX_URL = "http://localhost:8080"
 APP_URL = "http://localhost:8000"
+OLLAMA_URL = "http://localhost:11434"
+OLLAMA_EXE = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Ollama" / "ollama.exe"
 
 PRESETS = {
     "1": ("OpenRouter (Nemotron, бесплатно)", "openrouter",
@@ -72,6 +74,55 @@ def port_open(host: str, port: int, timeout: float = 0.3) -> bool:
         return sock.connect_ex((host, port)) == 0
 
 
+def ollama_ok() -> bool:
+    return http_ok(f"{OLLAMA_URL}/api/version", timeout=0.8)
+
+
+def start_ollama() -> bool:
+    """Ollama may be removed from autostart, so bring the server up on demand."""
+    if ollama_ok():
+        return True
+    if not OLLAMA_EXE.exists():
+        print(f"Ollama не найдена: {OLLAMA_EXE}")
+        return False
+
+    print("Запускаю Ollama…")
+    flags = 0
+    if os.name == "nt":
+        flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
+
+    subprocess.Popen(
+        [str(OLLAMA_EXE), "serve"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        creationflags=flags,
+    )
+
+    for _ in range(40):
+        if ollama_ok():
+            print("Ollama запущена.")
+            return True
+        time.sleep(0.5)
+    print("Ollama не ответила за 20 секунд.")
+    return False
+
+
+def stop_ollama() -> None:
+    if not ollama_ok():
+        print("Ollama уже не запущена.")
+        return
+    for image in ("ollama app.exe", "ollama.exe"):
+        run(["taskkill", "/IM", image, "/F"])
+    print("Ollama остановлена.")
+
+
+def toggle_ollama() -> None:
+    if ollama_ok():
+        stop_ollama()
+    else:
+        start_ollama()
+
+
 def app_ok() -> bool:
     # A socket probe fails instantly when nothing listens; the HTTP call alone
     # can hang for seconds on connection retries.
@@ -91,6 +142,17 @@ def app_source() -> str:
     if app_pid():
         return "локальный процесс"
     return "источник неизвестен"
+
+
+def app_info() -> dict | None:
+    """Provider and model the running app is actually using."""
+    try:
+        response = httpx.get(f"{APP_URL}/info", timeout=0.8)
+        if response.status_code == 200:
+            return response.json()
+    except Exception:  # noqa: BLE001
+        pass
+    return None
 
 
 def env_value(key: str) -> str:
@@ -170,21 +232,26 @@ def start_app() -> None:
     print("Не поднялось за 15 секунд. Смотрите пункт 4 — логи.")
 
 
-def stop_all() -> None:
+def stop_app() -> bool:
+    """Stop the locally started app process, if any."""
     pid = app_pid()
+    stopped = False
     if pid:
         try:
             if os.name == "nt":
                 run(["taskkill", "/PID", str(pid), "/F"])
             else:
                 os.kill(pid, 15)
-            print(f"Приложение остановлено (pid {pid}).")
+            stopped = True
         except Exception as exc:  # noqa: BLE001
             print(f"Не удалось остановить: {exc}")
-    else:
-        print("Приложение не запущено.")
-
     PID_FILE.unlink(missing_ok=True)
+    return stopped
+
+
+def stop_all() -> None:
+    print("Приложение остановлено." if stop_app() else "Локальное приложение не запущено.")
+
     print("Останавливаю приложение в Docker (если запущено)…")
     run(["docker", "compose", "-f", str(ROOT / "compose.yaml"), "down"])
     print("Останавливаю Zabbix…")
@@ -221,8 +288,25 @@ def switch_model() -> None:
     if not preset:
         return
     _title, provider, base_url, model = preset
+    if provider == "ollama" and not start_ollama():
+        print("Модель не изменена: Ollama недоступна.")
+        return
     set_env({"LLM_PROVIDER": provider, "LLM_BASE_URL": base_url, "LLM_MODEL": model})
-    print(f"Переключено на {model}. Перезапустите приложение (пункт 3, затем 2).")
+    print(f"Переключено на {model}.")
+
+    if not app_ok():
+        print("Приложение не запущено — новый выбор применится при старте (пункт 2).")
+        return
+
+    print("Перезапускаю приложение, чтобы оно прочитало .env…")
+    if app_source() == "docker":
+        run(
+            ["docker", "compose", "-f", str(ROOT / "compose.yaml"), "up", "-d", "--force-recreate", "app"]
+        )
+        print("Контейнер пересоздан.")
+    else:
+        stop_app()
+        start_app()
 
 
 def time_stamp() -> str:
@@ -236,14 +320,20 @@ def show_status() -> None:
     zbx = zabbix_ok() if docker else False
     app = app_ok()
     source = f" ({app_source()})" if app else ""
+    info = app_info() if app else None
+    provider = (info or {}).get("provider") or env_value("LLM_PROVIDER")
+    model = (info or {}).get("model") or env_value("LLM_MODEL")
 
     print("=" * 52)
     print(" zabbot")
     print("=" * 52)
     print(f" Docker:      {'работает' if docker else 'не запущен'}")
     print(f" Zabbix:      {ZABBIX_URL}  {'ok' if zbx else '—'}")
+    print(f" Ollama:      {OLLAMA_URL}  {'ok' if ollama_ok() else 'не запущена'}")
     print(f" Приложение:  {APP_URL}  {'ok' if app else 'не запущено'}{source}")
-    print(f" Модель:      {env_value('LLM_PROVIDER')} / {env_value('LLM_MODEL')}")
+    print(f" Модель:      {provider} / {model}")
+    if info and info.get("model") != env_value("LLM_MODEL"):
+        print("              ! приложение работает на другой модели — перезапустите (3, затем 2)")
     print("-" * 52)
     print("  1. Поднять Zabbix-стенд")
     print("  2. Запустить приложение (откроется браузер)")
@@ -252,6 +342,7 @@ def show_status() -> None:
     print("  5. Логи Zabbix")
     print("  6. Проверка здоровья")
     print("  7. Сменить модель")
+    print("  8. Ollama: запустить / остановить")
     print("  0. Выход")
     print("-" * 52)
 
@@ -268,6 +359,7 @@ def main() -> None:
         "5": (tail_zabbix_log, True),
         "6": (health, True),
         "7": (switch_model, False),
+        "8": (toggle_ollama, False),
     }
 
     while True:
