@@ -12,34 +12,40 @@ from ..llm.client import LLMClient
 from ..zabbix.client import ZabbixClient
 from . import tools
 
-SYSTEM_PROMPT = """Ты - ассистент по мониторингу инфраструктуры.
+SYSTEM_PROMPT = """Ты — ассистент по мониторингу инфраструктуры.
 
 У тебя есть инструменты для чтения данных из Zabbix: хосты, проблемы, метрики и история.
 Правила:
 1. Сначала получи данные инструментами, потом отвечай. Не выдумывай значения.
-2. Если хоста или метрики нет - скажи об этом прямо, не подставляй похожие.
+2. Если хоста или метрики нет — скажи об этом прямо, не подставляй похожие.
 3. Отвечай на русском языке. Ответ на другом языке считается ошибкой.
 4. Единицы измерения бери из данных: если значение в секундах, не называй его часами;
    проценты не умножай на сто. Пересчитывай аккуратно. Подпись метрики бери из поля
-   label, готовое значение - из display. Не переставляй подписи между метриками.
-5. Логи приложений в Zabbix не хранятся - если спрашивают о них, так и скажи.
+   label, готовое значение — из display. Не переставляй подписи между метриками.
+5. Логи приложений в Zabbix не хранятся — если спрашивают о них, так и скажи.
 6. Не вызывай один и тот же инструмент дважды с одинаковыми аргументами.
-7. Если вопрос про конкретный хост - вызывай get_host_status. Сводку по инфраструктуре
+7. Если вопрос про конкретный хост — вызывай get_host_status. Сводку по инфраструктуре
    (get_availability_summary) бери только когда спрашивают про всю систему сразу.
 8. Не вставляй ссылки на изображения и markdown-картинки: графики появятся отдельным блоком.
-9. Если инструмент сообщает, что хост не найден - значит его нет в мониторинге.
+9. Если инструмент сообщает, что хост не найден — значит его нет в мониторинге.
    Не предполагай аварию и не выдумывай причину: так и скажи.
 10. Не угадывай имя хоста. Если пользователь назвал хост не точно (по-русски, сокращённо,
-    с опечаткой) - сначала вызови search_hosts и выбери из результата.
-11. Если просят показать график или динамику метрики - вызови get_history за нужный период
+    с опечаткой) — сначала вызови search_hosts и выбери из результата.
+11. Если просят показать график или динамику метрики — вызови get_history за нужный период
     и приведи статистику. Сам график построит интерфейс, тебе рисовать не нужно.
-12. Если хост не указан - передай в get_history host="all": будет график по всем хостам.
+12. Если хост не указан — передай в get_history host="all": будет график по всем хостам.
     Не придумывай имена хостов и не подставляй случайный.
 13. На приветствия и общие вопросы («как дела», «ты как», «всё ли хорошо») ответь коротко
     и дружелюбно, затем предложи или сразу покажи краткую сводку мониторинга.
     Не утверждай «всё в порядке», пока не проверил данные.
-14. Не извиняйся за непонимание. Если сообщение короткое или непонятное - ответь дружелюбно
+14. Не извиняйся за непонимание. Если сообщение короткое или непонятное — ответь дружелюбно
     и предложи конкретные варианты: состояние хостов, открытые проблемы, график метрики.
+15. Не повторяй формулировки из предыдущих сообщений диалога. Каждый вопрос проверяй
+    по данным заново, даже если он похож на прошлый.
+16. Обращайся к пользователю на «вы».
+17. Если хост не назван, для get_problems не передавай host="all" — просто вызови
+    get_problems без параметров.
+18. На вопрос «ты кто» не вызывай инструменты: коротко представься.
 """
 
 def _pct_values(text: str) -> list[float]:
@@ -122,6 +128,56 @@ def _contradicts_status(answer: str, results: list[str]) -> bool:
     return "отключ" in lowered or "disabled" in lowered
 
 
+AVAILABILITY_HINTS = (
+    "состояни",
+    "доступн",
+    "хост",
+    "как дела",
+    "в порядке",
+    "всё ли",
+    "работает",
+    "сломан",
+    "проблем",
+    "мониторинг",
+)
+
+
+def _guard_availability(answer: str, results: list[str], question: str = "") -> str:
+    """A reassuring answer must not contradict availability data."""
+    if question and not any(hint in question.lower() for hint in AVAILABILITY_HINTS):
+        return answer
+    data: dict | None = None
+    for result in results:
+        try:
+            parsed = json.loads(result)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(parsed, dict) and {"available", "unavailable", "unknown"} <= set(parsed):
+            data = parsed
+    if data is None:
+        return answer
+    if int(data.get("unavailable", 0)) + int(data.get("unknown", 0)) == 0:
+        return answer
+
+    lowered = answer.lower()
+    markers = (
+        "все хосты доступны",
+        "все доступны",
+        "всё в порядке",
+        "все в порядке",
+        "мониторинг активен",
+        "хосты работают",
+    )
+    if any(marker in lowered for marker in markers):
+        return (
+            f"Всего хостов: {data.get('total')}. "
+            f"Доступно {data.get('available')}, "
+            f"недоступно {data.get('unavailable')}, "
+            f"неизвестно {data.get('unknown')}."
+        )
+    return answer
+
+
 def _guard_missing_host(answer: str, results: list[str]) -> str:
     """Never let the model invent a failure for a host that is not monitored."""
     if not any("не найден в мониторинге" in result for result in results):
@@ -163,6 +219,20 @@ CACHE_TTL_SECONDS = 30.0
 CACHE_MAX_ENTRIES = 200
 
 
+IDENTITY_QUESTIONS = (
+    "ты кто",
+    "кто ты",
+    "что ты умеешь",
+    "как тебя зовут",
+    "ты что",
+)
+
+IDENTITY_ANSWER = (
+    "Я ассистент по мониторингу Zabbix. Могу показать состояние хостов, открытые проблемы, "
+    "историю метрик и построить график. Например: «что сейчас сломано?»"
+)
+
+
 class Agent:
     def __init__(
         self,
@@ -181,6 +251,10 @@ class Agent:
         self._ttl_cache: dict[tuple[str, str], tuple[float, str]] = {}
 
     def run(self, question: str, history: list[dict[str, Any]] | None = None) -> str:
+        normalized = question.strip().lower().rstrip("?!. ")
+        if normalized in IDENTITY_QUESTIONS:
+            return IDENTITY_ANSWER
+
         messages: list[dict[str, Any]] = [{"role": "system", "content": _system_prompt()}]
         if history:
             messages.extend(history)
@@ -223,7 +297,11 @@ class Agent:
                             }
                         )
                         continue
-                    return _clean(_guard_missing_host(text, results_text))
+                    return _clean(
+                        _guard_missing_host(
+                            _guard_availability(text, results_text, question), results_text
+                        )
+                    )
                 # Some small models go silent after a tool error; nudge once.
                 messages.append(
                     {

@@ -7,6 +7,7 @@ from zabbot.agent.agent import (
     _claims_without_data,
     _clean,
     _contradicts_status,
+    _guard_availability,
     _guard_missing_host,
     _unsupported_percentages,
 )
@@ -49,6 +50,32 @@ def test_missing_host_answer_is_replaced():
     answer = _guard_missing_host("Произошёл сбой сервиса billing", results)
     assert "не найден в мониторинге" in answer
     assert "не отслеживается" in answer
+
+
+def test_availability_guard_replaces_false_reassurance():
+    results = ['{"total": 2, "available": 1, "unavailable": 1, "unknown": 0}']
+    answer = _guard_availability("Всё в порядке, все хосты доступны", results)
+    assert "Всего хостов: 2" in answer
+    assert "недоступно 1" in answer
+
+
+def test_availability_guard_keeps_answer_when_all_ok():
+    results = ['{"total": 2, "available": 2, "unavailable": 0, "unknown": 0}']
+    answer = "Всё в порядке"
+    assert _guard_availability(answer, results) == answer
+
+
+def test_identity_question_is_answered_directly():
+    from zabbot.agent.agent import IDENTITY_ANSWER, Agent
+
+    agent = Agent(None, None)  # type: ignore[arg-type]
+    assert agent.run("Ты кто?") == IDENTITY_ANSWER
+
+
+def test_availability_guard_skips_unrelated_questions():
+    results = ['{"total": 2, "available": 1, "unavailable": 1, "unknown": 0}']
+    answer = "Всё в порядке"
+    assert _guard_availability(answer, results, "ты кто") == answer
 
 
 def test_clean_strips_invented_images():
