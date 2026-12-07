@@ -52,6 +52,37 @@ def docker_ok() -> bool:
         return False
 
 
+def ensure_docker() -> bool:
+    """Start Docker Desktop on demand; the daemon takes a while to come up."""
+    if docker_ok():
+        return True
+
+    exe = (
+        Path(os.environ.get("ProgramFiles", r"C:\Program Files"))
+        / "Docker"
+        / "Docker"
+        / "Docker Desktop.exe"
+    )
+    if not exe.exists():
+        print(f"Docker Desktop не найден: {exe}")
+        return False
+
+    answer = input("Docker не запущен. Запустить Docker Desktop? (y/n) ").strip().lower()
+    if answer != "y":
+        print("Без Docker это действие недоступно.")
+        return False
+
+    print("Запускаю Docker Desktop…")
+    subprocess.Popen([str(exe)])
+    for _ in range(90):
+        if docker_ok():
+            print("Docker готов.")
+            return True
+        time.sleep(1)
+    print("Docker не поднялся за 90 секунд.")
+    return False
+
+
 def http_ok(url: str, *, post: dict | None = None, timeout: float = 3.0) -> bool:
     try:
         if post is None:
@@ -190,12 +221,41 @@ def app_pid() -> int | None:
 
 
 def start_zabbix() -> None:
+    if not ensure_docker():
+        return
     print("\nПоднимаю Zabbix (первый раз может занять несколько минут)…")
     result = run(["docker", "compose", "-f", str(ZABBIX_COMPOSE), "up", "-d"])
     if result.returncode != 0:
-        print("Не удалось:\n" + (result.stderr or result.stdout))
+        print("Не удалось:\n" + (result.stderr or result.stdout)[-800:])
         return
     print("Готово.")
+
+
+def start_demo() -> None:
+    if app_ok() and app_source() != "docker":
+        print(
+            "На порту 8000 уже работает локальное приложение.\n"
+            "Остановите его (пункт 3) и повторите, иначе контейнер не сможет занять порт."
+        )
+        return
+
+    if not ensure_docker():
+        return
+    print("\nПоднимаю демо: Zabbix + приложение в контейнерах…")
+    result = run(
+        ["docker", "compose", "-f", str(ROOT / "compose.demo.yaml"), "up", "-d", "--build"]
+    )
+    if result.returncode != 0:
+        print("Не удалось:\n" + (result.stderr or result.stdout)[-800:])
+        return
+    print("Жду готовности приложения…")
+    for _ in range(90):
+        if app_ok():
+            print(f"Готово: {APP_URL}")
+            webbrowser.open(APP_URL)
+            return
+        time.sleep(1)
+    print("Приложение не ответило за 90 секунд. Смотрите пункт 4 — логи.")
 
 
 def start_app() -> None:
@@ -252,11 +312,13 @@ def stop_app() -> bool:
 def stop_all() -> None:
     print("Приложение остановлено." if stop_app() else "Локальное приложение не запущено.")
 
-    print("Останавливаю приложение в Docker (если запущено)…")
-    run(["docker", "compose", "-f", str(ROOT / "compose.yaml"), "down"])
-    print("Останавливаю Zabbix…")
-    run(["docker", "compose", "-f", str(ZABBIX_COMPOSE), "down"])
-    print("Готово.")
+    if docker_ok():
+        print("Останавливаю контейнеры приложения и Zabbix…")
+        run(["docker", "compose", "-f", str(ROOT / "compose.yaml"), "down"])
+        run(["docker", "compose", "-f", str(ZABBIX_COMPOSE), "down"])
+        print("Готово.")
+    else:
+        print("Docker не запущен — контейнеры и так остановлены.")
 
 
 def tail_app_log() -> None:
@@ -299,7 +361,7 @@ def switch_model() -> None:
         return
 
     print("Перезапускаю приложение, чтобы оно прочитало .env…")
-    if app_source() == "docker":
+    if app_source() == "docker" and docker_ok():
         run(
             ["docker", "compose", "-f", str(ROOT / "compose.yaml"), "up", "-d", "--force-recreate", "app"]
         )
@@ -343,6 +405,7 @@ def show_status() -> None:
     print("  6. Проверка здоровья")
     print("  7. Сменить модель")
     print("  8. Ollama: запустить / остановить")
+    print("  9. Запустить всё в Docker (демо)")
     print("  0. Выход")
     print("-" * 52)
 
@@ -360,6 +423,7 @@ def main() -> None:
         "6": (health, True),
         "7": (switch_model, False),
         "8": (toggle_ollama, False),
+        "9": (start_demo, False),
     }
 
     while True:
