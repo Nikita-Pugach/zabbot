@@ -320,6 +320,9 @@ def stop_all() -> None:
     else:
         print("Docker не запущен — контейнеры и так остановлены.")
 
+    if ollama_ok():
+        stop_ollama()
+
 
 def tail_app_log() -> None:
     if not APP_LOG.exists():
