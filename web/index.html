@@ -43,14 +43,15 @@
   }
   .icon-btn:hover { color: var(--text); border-color: var(--warm); }
   .icon-btn svg { width: 20px; height: 20px; }
-  .new-top { display: none; margin-left: auto; }
   #toggle-sidebar { position: fixed; left: 16px; top: 16px; z-index: 30; }
 
   /* --- sidebar --- */
   aside {
     width: 264px;
     flex: 0 0 264px;
-    background: #0d0b10;
+    background:
+      radial-gradient(420px 240px at 18% -8%, rgba(255, 122, 168, .06), transparent 70%),
+      #0d0b10;
     border-right: 1px solid var(--border);
     display: flex;
     flex-direction: column;
@@ -66,9 +67,8 @@
     padding-right: 0;
     border-right: 0;
   }
-  .shell.collapsed .new-top { display: grid; }
   .side-top { display: flex; align-items: center; gap: 10px; padding-left: 46px; }
-  .brand-mini { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 16px; flex: 1; }
+  .brand-mini { display: flex; align-items: center; justify-content: center; gap: 9px; font-weight: 600; font-size: 16px; flex: 1; }
   .logo {
     width: 38px; height: 38px;
     border-radius: 11px;
@@ -77,7 +77,19 @@
     font-weight: 700; font-size: 18px; color: #fff;
     box-shadow: 0 4px 14px rgba(255, 95, 158, .3);
   }
-  .sessions { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+  .side-label {
+    margin: 8px 10px 0;
+    font-size: 10.5px; font-weight: 600;
+    letter-spacing: .1em; text-transform: uppercase;
+    color: #626a78;
+  }
+  .group-label {
+    padding: 10px 10px 3px;
+    font-size: 10.5px; font-weight: 600;
+    letter-spacing: .08em; text-transform: uppercase;
+    color: #565e6c;
+  }
+  .sessions { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; margin-top: 2px; }
   .session {
     display: flex; align-items: center; gap: 6px;
     padding: 8px 10px;
@@ -96,8 +108,47 @@
   }
   .session:hover .del { display: block; }
   .session .del:hover { color: #ff7b7b; }
-  .side-bottom { border-top: 1px solid var(--border); padding-top: 10px; }
-  .side-empty { color: #5d6472; font-size: 13.5px; padding: 6px 10px; }
+  .side-bottom {
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .model-card {
+    display: flex; align-items: center; gap: 9px;
+    background: #131017; border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 10px;
+  }
+  .model-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #6ee7a8;
+    box-shadow: 0 0 7px rgba(110, 231, 168, .55);
+    flex: 0 0 auto;
+  }
+  .model-text { min-width: 0; }
+  .model-label { font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #626a78; }
+  .model-name { font-size: 12.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .logout-row {
+    display: flex; align-items: center; gap: 9px;
+    width: 100%;
+    background: none; border: 0; box-shadow: none;
+    color: var(--muted); font-size: 14px;
+    padding: 8px 10px; border-radius: 9px; text-align: left;
+  }
+  .logout-row:hover { color: var(--text); background: #16121c; }
+  .logout-row svg { width: 17px; height: 17px; flex: 0 0 auto; }
+  .side-empty {
+    margin: 12px 6px 0;
+    padding: 20px 14px 18px;
+    border: 1px dashed #2a2330;
+    border-radius: 12px;
+    text-align: center;
+    color: var(--muted);
+  }
+  .side-empty svg { width: 22px; height: 22px; opacity: .75; margin-bottom: 8px; }
+  .side-empty-title { font-size: 13.5px; color: var(--text); }
+  .side-empty-text { margin-top: 3px; font-size: 12.5px; line-height: 1.45; }
 
   /* --- main --- */
   main {
@@ -116,10 +167,6 @@
   header h1 {
     margin: 0; font-size: 17px; font-weight: 600;
     min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  header .subtitle {
-    color: var(--muted); font-size: 14px;
-    white-space: nowrap; flex: 0 0 auto;
   }
 
   button {
@@ -210,8 +257,20 @@
 
   .meta { display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 0 2px; font-size: 12.5px; color: var(--muted); }
   .msg.user .meta { justify-content: flex-end; }
-  .meta button { background: none; border: 0; color: var(--muted); font-size: 12.5px; padding: 0; border-radius: 0; box-shadow: none; }
-  .meta button:hover { color: var(--text); }
+  .meta button {
+    background: none; border: 0; color: var(--muted);
+    width: 24px; height: 24px; padding: 0; border-radius: 6px;
+    box-shadow: none; display: grid; place-items: center;
+    transition: color .15s, background .15s;
+  }
+  .meta button[hidden] { display: none; }
+  .meta button:hover { color: var(--text); background: #1b1622; }
+  .meta button svg { width: 16px; height: 16px; }
+  .meta button .icon-check { display: none; }
+  .meta button.done { color: #6ee7a8; }
+  .meta button.done .icon-copy { display: none; }
+  .meta button.done .icon-check { display: block; }
+  .meta button.failed { color: #ff7b7b; }
 
   form {
     display: flex; align-items: flex-end; gap: 8px;
@@ -254,7 +313,6 @@
       z-index: 10;
     }
     .shell.collapsed aside { width: 264px; flex-basis: 264px; padding: 14px 12px; }
-    header .subtitle { display: none; }
     main { padding: 12px; }
   }
 </style>
@@ -270,9 +328,24 @@
         </svg>
       </button>
     </div>
+    <div class="side-label">Диалоги</div>
     <div id="sessions" class="sessions"></div>
     <div class="side-bottom">
-      <button id="logout" class="ghost" type="button" style="width:100%">Выйти</button>
+      <div class="model-card">
+        <span class="model-dot"></span>
+        <div class="model-text">
+          <div class="model-label">Модель</div>
+          <div id="model-name" class="model-name">…</div>
+        </div>
+      </div>
+      <button id="logout" class="logout-row" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+          <path d="m16 17 5-5-5-5"></path>
+          <path d="M21 12H9"></path>
+        </svg>
+        <span>Выйти</span>
+      </button>
     </div>
   </aside>
 
@@ -287,13 +360,7 @@
       </button>
       <div class="titles">
         <h1 id="chat-title">Новый чат</h1>
-        <span class="subtitle">мониторинг Zabbix обычным языком</span>
       </div>
-      <button id="new-chat-top" class="icon-btn new-top" type="button" title="Новый чат" aria-label="Новый чат">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 5v14M5 12h14"></path>
-        </svg>
-      </button>
     </header>
 
     <section id="empty">
@@ -351,8 +418,6 @@ toggleSidebar.addEventListener("click", () =>
   setSidebar(shell.classList.contains("collapsed"), true)
 );
 backdrop.addEventListener("click", () => setSidebar(false, true));
-document.getElementById("new-chat-top").addEventListener("click", resetChat);
-
 const EXAMPLES = [
   "Что сейчас сломано?",
   "Покажи состояние zabbix-agent",
@@ -386,6 +451,15 @@ function fmtTime(ts) {
 function escapeHtml(text) {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
+
+const COPY_ICONS = `
+<svg class="icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="9" y="9" width="12" height="12" rx="2"></rect>
+  <path d="M5 15V5a2 2 0 0 1 2-2h10"></path>
+</svg>
+<svg class="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="m5 13 4 4L19 7"></path>
+</svg>`;
 
 function renderMarkdown(text) {
   const safe = escapeHtml(text);
@@ -483,15 +557,27 @@ function addMessage(role, text, ts) {
   if (role === "assistant") {
     copyButton = document.createElement("button");
     copyButton.type = "button";
-    copyButton.textContent = "копировать";
+    copyButton.className = "copy";
+    copyButton.title = "Копировать";
+    copyButton.setAttribute("aria-label", "Копировать");
+    copyButton.innerHTML = COPY_ICONS;
     copyButton.hidden = true;
     copyButton.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(el.dataset.raw || "");
-        copyButton.textContent = "скопировано";
-        setTimeout(() => (copyButton.textContent = "копировать"), 1500);
+        copyButton.classList.add("done");
+        copyButton.title = "Скопировано";
+        setTimeout(() => {
+          copyButton.classList.remove("done");
+          copyButton.title = "Копировать";
+        }, 1500);
       } catch (error) {
-        copyButton.textContent = "не вышло";
+        copyButton.classList.add("failed");
+        copyButton.title = "Не удалось скопировать";
+        setTimeout(() => {
+          copyButton.classList.remove("failed");
+          copyButton.title = "Копировать";
+        }, 1500);
       }
     });
     meta.appendChild(copyButton);
@@ -560,17 +646,56 @@ async function loadSessions() {
   }
 }
 
+async function loadInfo() {
+  try {
+    const response = await fetch("/info");
+    if (!response.ok) return;
+    const info = await response.json();
+    const name = [info.provider, info.model].filter(Boolean).join(" / ");
+    document.getElementById("model-name").textContent = name || "не задана";
+  } catch (error) {
+    /* ignore */
+  }
+}
+
+const EMPTY_SESSIONS = `
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2Z"></path>
+</svg>
+<div class="side-empty-title">Пока нет диалогов</div>
+<div class="side-empty-text">Задайте первый вопрос - он появится здесь</div>`;
+
+function groupLabelFor(timestamp) {
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const day = 24 * 60 * 60 * 1000;
+  const time = timestamp * 1000;
+  if (time >= startOfToday) return "Сегодня";
+  if (time >= startOfToday - day) return "Вчера";
+  return "Ранее";
+}
+
 function renderSessions(sessions) {
   sessionList.innerHTML = "";
   if (!sessions.length) {
     const emptyHint = document.createElement("div");
     emptyHint.className = "side-empty";
-    emptyHint.textContent = "Пока нет диалогов";
+    emptyHint.innerHTML = EMPTY_SESSIONS;
     sessionList.appendChild(emptyHint);
     return;
   }
 
+  let currentGroup = "";
   sessions.forEach((session) => {
+    const group = groupLabelFor(session.updated_at || 0);
+    if (group !== currentGroup) {
+      const label = document.createElement("div");
+      label.className = "group-label";
+      label.textContent = group;
+      sessionList.appendChild(label);
+      currentGroup = group;
+    }
+
     const item = document.createElement("div");
     item.className = "session";
     if (session.id === currentSession) item.classList.add("active");
@@ -757,6 +882,7 @@ window.addEventListener("resize", () => {
 buildSuggestions();
 setEmpty(true);
 loadSessions();
+loadInfo();
 input.focus();
 </script>
 </body>
