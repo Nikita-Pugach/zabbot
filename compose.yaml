@@ -12,5 +12,7 @@ services:
       ZABBIX_URL: ${ZABBIX_CONTAINER_URL:-http://host.docker.internal:8080}
     ports:
       - "8000:8000"
+    volumes:
+      - ./data:/app/data
     extra_hosts:
       - "host.docker.internal:host-gateway"

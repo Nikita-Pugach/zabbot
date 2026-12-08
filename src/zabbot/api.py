@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field
 from .agent.agent import Agent
 from .config import Settings
 from .llm.client import LLMClient
+from .storage import Storage
 from .zabbix.client import ZabbixClient
 
 app = FastAPI(title="zabbot", version="0.1.0")
@@ -44,6 +45,7 @@ PUBLIC_PATHS = {"/health", "/favicon.svg", "/login", "/logout"}
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
+    session_id: str | None = None
     history: list[dict[str, Any]] = Field(default_factory=list)
 
 
@@ -70,17 +72,19 @@ def _make_session(username: str, secret: str) -> str:
     return base64.urlsafe_b64encode(raw.encode()).decode()
 
 
-def _valid_session(value: str | None, secret: str) -> bool:
+def _session_user(value: str | None, secret: str) -> str | None:
     if not value:
-        return False
+        return None
     try:
         raw = base64.urlsafe_b64decode(value.encode()).decode()
         username, expiry, signature = raw.rsplit("|", 2)
         if int(expiry) < time.time():
-            return False
+            return None
     except Exception:  # noqa: BLE001 - malformed cookie
-        return False
-    return hmac.compare_digest(signature, _sign(f"{username}|{expiry}", secret))
+        return None
+    if hmac.compare_digest(signature, _sign(f"{username}|{expiry}", secret)):
+        return username
+    return None
 
 
 @app.middleware("http")
@@ -93,7 +97,9 @@ async def session_auth(request: Request, call_next: Any) -> Any:
     if not settings.app_password:
         return JSONResponse({"detail": "APP_PASSWORD is not set in .env"}, status_code=503)
 
-    if _valid_session(request.cookies.get(COOKIE_NAME), _secret(settings)):
+    user = _session_user(request.cookies.get(COOKIE_NAME), _secret(settings))
+    if user is not None:
+        request.state.username = user
         return await call_next(request)
 
     if path == "/":
@@ -142,6 +148,26 @@ def logout() -> JSONResponse:
 # --- application routes ---------------------------------------------
 
 
+@app.get("/api/sessions")
+def list_sessions(request: Request) -> list[dict[str, Any]]:
+    return Storage().list_sessions(request.state.username)
+
+
+@app.get("/api/sessions/{session_id}")
+def session_messages(session_id: str, request: Request) -> dict[str, Any]:
+    messages = Storage().get_messages(request.state.username, session_id)
+    if messages is None:
+        raise HTTPException(status_code=404, detail="session not found")
+    return {"id": session_id, "messages": messages}
+
+
+@app.delete("/api/sessions/{session_id}")
+def delete_session(session_id: str, request: Request) -> dict[str, bool]:
+    if not Storage().delete_session(request.state.username, session_id):
+        raise HTTPException(status_code=404, detail="session not found")
+    return {"ok": True}
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
@@ -175,14 +201,24 @@ def _sse(payload: dict[str, Any]) -> str:
 
 
 @app.post("/chat")
-async def chat(request: ChatRequest) -> StreamingResponse:
+async def chat(payload: ChatRequest, request: Request) -> StreamingResponse:
     settings = Settings()  # type: ignore[call-arg]
+    storage = Storage()
+    username = getattr(request.state, "username", "")
+
+    session_id = payload.session_id
+    if not session_id or storage.get_messages(username, session_id) is None:
+        session_id = storage.create_session(username, payload.message)
+    storage.add_message(session_id, "user", payload.message)
+
     loop = asyncio.get_running_loop()
     queue: asyncio.Queue[str | None] = asyncio.Queue()
-    history = request.history[-10:]
+    history = payload.history[-10:]
 
     def emit(event: dict[str, Any]) -> None:
         loop.call_soon_threadsafe(queue.put_nowait, _sse(event))
+
+    emit({"type": "session", "id": session_id})
 
     def work() -> None:
         try:
@@ -194,7 +230,8 @@ async def chat(request: ChatRequest) -> StreamingResponse:
                 settings.llm_model or "unknown",
             ) as llm:
                 agent = Agent(zabbix, llm, on_event=emit)
-                answer = agent.run(request.message, history=history)
+                answer = agent.run(payload.message, history=history)
+                storage.add_message(session_id, "assistant", answer)
                 emit({"type": "answer", "text": answer})
         except Exception as exc:  # noqa: BLE001 - report to the client
             emit({"type": "error", "message": f"{type(exc).__name__}: {exc}"})

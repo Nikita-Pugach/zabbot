@@ -9,11 +9,12 @@ import zabbot.api as api
 
 
 @pytest.fixture
-def client(monkeypatch):
+def client(monkeypatch, tmp_path):
     monkeypatch.setenv("APP_USER", "admin")
     monkeypatch.setenv("APP_PASSWORD", "secret")
     monkeypatch.setenv("APP_SECRET", "test-secret")
     monkeypatch.setenv("ZABBIX_URL", "http://localhost:8080")
+    monkeypatch.setenv("ZABBOT_DB", str(tmp_path / "test.db"))
     return TestClient(api.app)
 
 
@@ -51,6 +52,21 @@ def test_logout_revokes_session(client):
     client.post("/login", json={"username": "admin", "password": "secret"})
     client.post("/logout")
     assert client.get("/", follow_redirects=False).status_code == 303
+
+
+def test_sessions_require_auth(client):
+    assert client.get("/api/sessions").status_code == 401
+
+
+def test_sessions_list_is_empty_at_first(client):
+    client.post("/login", json={"username": "admin", "password": "secret"})
+    assert client.get("/api/sessions").json() == []
+
+
+def test_unknown_session_returns_404(client):
+    client.post("/login", json={"username": "admin", "password": "secret"})
+    assert client.get("/api/sessions/nope").status_code == 404
+    assert client.delete("/api/sessions/nope").status_code == 404
 
 
 def test_missing_password_blocks(monkeypatch):

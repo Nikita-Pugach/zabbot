@@ -9,13 +9,12 @@
   :root {
     --bg: #0a090c;
     --panel: #141117;
+    --panel-2: #181420;
     --border: #241f2a;
     --text: #e7e9ee;
     --muted: #8b94a3;
-    --accent: #4c8dff;
-    --user: #221a29;
-    --grad: linear-gradient(135deg, #ffb347 0%, #ff5f9e 55%, #8b5cf6 100%);
     --warm: #ff8ab3;
+    --grad: linear-gradient(135deg, #ffb347 0%, #ff5f9e 55%, #8b5cf6 100%);
   }
   * { box-sizing: border-box; }
   body {
@@ -23,322 +22,230 @@
     min-height: 100vh;
     background:
       radial-gradient(900px 520px at 50% -12%, rgba(255, 122, 168, .07), transparent 70%),
-      radial-gradient(700px 420px at 85% 0%, rgba(255, 179, 71, .04), transparent 70%),
       var(--bg);
     color: var(--text);
     font: 15px/1.6 -apple-system, "Segoe UI", Roboto, sans-serif;
-    display: flex;
-    justify-content: center;
   }
-  main {
-    width: min(880px, 100vw);
-    padding: 20px 20px 14px;
+  .shell { display: flex; height: 100vh; }
+
+  /* --- sidebar --- */
+  aside {
+    width: 264px;
+    flex: 0 0 264px;
+    background: #0d0b10;
+    border-right: 1px solid var(--border);
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    height: 100vh;
-  }
-
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    padding: 14px 12px;
     gap: 12px;
-    padding-bottom: 14px;
-    position: relative;
   }
-  header::after {
-    content: "";
-    position: absolute;
-    left: 0; right: 0; bottom: 0;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(255, 122, 168, .45), rgba(139, 92, 246, .45), transparent);
-  }
-  .actions { display: flex; gap: 8px; }
-  .brand { display: flex; align-items: center; gap: 12px; }
+  .side-top { display: flex; align-items: center; gap: 10px; }
+  .brand-mini { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 15px; flex: 1; }
   .logo {
-    width: 34px; height: 34px;
-    border-radius: 10px;
+    width: 30px; height: 30px;
+    border-radius: 9px;
     background: var(--grad);
     display: grid; place-items: center;
-    font-weight: 700; font-size: 16px; color: #fff;
-    box-shadow: 0 4px 16px rgba(255, 95, 158, .35);
+    font-weight: 700; font-size: 15px; color: #fff;
+    box-shadow: 0 4px 14px rgba(255, 95, 158, .3);
   }
-  .titles h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: .2px; }
-  .titles p { margin: 1px 0 0; color: var(--muted); font-size: 12.5px; }
+  button.new {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 9px;
+    padding: 6px 10px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  button.new:hover { border-color: var(--warm); }
+  .sessions { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+  .session {
+    display: flex; align-items: center; gap: 6px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    color: var(--muted);
+    font-size: 13px;
+    cursor: pointer;
+    border: 1px solid transparent;
+  }
+  .session .title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .session:hover { background: #16121c; color: var(--text); }
+  .session.active { background: #1b1522; border-color: #33283d; color: var(--text); }
+  .session .del {
+    background: none; border: 0; color: #6b7383; cursor: pointer;
+    font-size: 14px; line-height: 1; padding: 2px 4px; border-radius: 5px; display: none;
+  }
+  .session:hover .del { display: block; }
+  .session .del:hover { color: #ff7b7b; }
+  .side-bottom { border-top: 1px solid var(--border); padding-top: 10px; }
+  .side-empty { color: #5d6472; font-size: 12.5px; padding: 6px 10px; }
+
+  /* --- main --- */
+  main {
+    flex: 1;
+    min-width: 0;
+    padding: 18px 22px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    height: 100vh;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+  header { display: flex; align-items: baseline; gap: 10px; }
+  header h1 { margin: 0; font-size: 16px; font-weight: 600; }
+  header span { color: var(--muted); font-size: 12.5px; }
 
   button {
     font: inherit;
     cursor: pointer;
     border: 0;
     border-radius: 10px;
-    background: var(--accent);
+    background: var(--grad);
     color: #fff;
     padding: 9px 16px;
+    box-shadow: 0 4px 14px rgba(255, 95, 158, .25);
   }
   button:disabled { opacity: .45; cursor: default; }
   button.ghost {
     background: transparent;
     border: 1px solid var(--border);
     color: var(--muted);
+    box-shadow: none;
     padding: 7px 13px;
     font-size: 13px;
-    white-space: nowrap;
   }
   button.ghost:hover { color: var(--text); border-color: var(--warm); }
 
-  #empty {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 22px;
-    padding-bottom: 40px;
-  }
+  #empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding-bottom: 30px; }
   #empty[hidden] { display: none; }
   #empty h2 {
-    margin: 0;
-    font-size: 24px;
-    font-weight: 600;
-    letter-spacing: .2px;
+    margin: 0; font-size: 24px; font-weight: 600;
     background: var(--grad);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
   }
-  #empty p { margin: -14px 0 0; color: var(--muted); font-size: 13.5px; }
-  .suggestions {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-    gap: 10px;
-    width: 100%;
-    max-width: 660px;
-  }
+  #empty p { margin: -10px 0 0; color: var(--muted); font-size: 13.5px; }
+  .suggestions { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; width: 100%; max-width: 640px; }
   .suggestions button {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    color: var(--text);
-    text-align: left;
-    padding: 12px 14px;
-    font-size: 13.5px;
-    font-weight: 400;
-    border-radius: 12px;
-    transition: border-color .15s, transform .15s;
+    background: var(--panel); border: 1px solid var(--border); color: var(--text);
+    text-align: left; padding: 12px 14px; font-size: 13.5px; font-weight: 400;
+    border-radius: 12px; box-shadow: none; transition: border-color .15s, transform .15s;
   }
-  .suggestions button:hover {
-    border-color: var(--warm);
-    transform: translateY(-1px);
-    box-shadow: 0 0 0 1px rgba(255, 138, 179, .25), 0 6px 18px rgba(255, 95, 158, .10);
-  }
+  .suggestions button:hover { border-color: var(--warm); transform: translateY(-1px); }
 
   #log {
-    flex: 1;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-    padding-right: 6px;
-    scroll-behavior: smooth;
+    flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 18px;
+    padding-right: 6px; scroll-behavior: smooth;
   }
-  .msg {
-    display: flex;
-    gap: 12px;
-    align-items: flex-start;
-    animation: appear .18s ease-out;
-  }
-  @keyframes appear {
-    from { opacity: 0; transform: translateY(4px); }
-    to { opacity: 1; transform: none; }
-  }
+  .msg { display: flex; gap: 12px; align-items: flex-start; animation: appear .18s ease-out; }
+  @keyframes appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
   .msg.user { flex-direction: row-reverse; }
   .avatar {
-    flex: 0 0 auto;
-    width: 30px; height: 30px;
-    border-radius: 9px;
-    background: #1a1520;
-    color: #d9b6c9;
-    display: grid; place-items: center;
-    font-size: 12.5px; font-weight: 700;
-    border: 1px solid #2e2433;
+    flex: 0 0 auto; width: 30px; height: 30px; border-radius: 9px;
+    background: #1a1520; color: #d9b6c9; display: grid; place-items: center;
+    font-size: 12.5px; font-weight: 700; border: 1px solid #2e2433;
   }
-  .msg.user .avatar {
-    background: var(--grad);
-    color: #fff;
-    border-color: transparent;
-    box-shadow: 0 3px 10px rgba(255, 95, 158, .28);
-  }
+  .msg.user .avatar { background: var(--grad); color: #fff; border-color: transparent; box-shadow: 0 3px 10px rgba(255, 95, 158, .28); }
   .content { min-width: 0; max-width: 100%; }
   .msg.assistant { align-self: stretch; }
   .msg.assistant .content { flex: 1; min-width: 0; }
-  .msg.assistant .bubble { min-width: 0; }
   .msg.user .content { max-width: 80%; }
   .bubble {
-    padding: 12px 16px;
-    border-radius: 14px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    white-space: pre-wrap;
-    word-break: break-word;
-    width: fit-content;
-    max-width: 100%;
+    padding: 12px 16px; border-radius: 14px;
+    background: var(--panel); border: 1px solid var(--border);
+    white-space: pre-wrap; word-break: break-word;
+    width: fit-content; max-width: 100%;
   }
   .bubble.has-chart { width: 100%; }
-  .msg.user .bubble {
-    background: linear-gradient(140deg, #2b1f34, #1d1826);
-    border-color: #3a2d45;
-  }
+  .msg.user .bubble { background: linear-gradient(140deg, #2b1f34, #1d1826); border-color: #3a2d45; }
   .body.pending { color: var(--muted); }
   .body.error { color: #ff7b7b; }
   .body.rendered { white-space: normal; }
-  .body table {
-    border-collapse: collapse;
-    margin: 8px 0;
-    font-size: 13.5px;
-    display: block;
-    overflow-x: auto;
-  }
-  .body th, .body td {
-    border: 1px solid var(--border);
-    padding: 5px 9px;
-    text-align: left;
-    vertical-align: top;
-  }
+  .body table { border-collapse: collapse; margin: 8px 0; font-size: 13.5px; display: block; overflow-x: auto; }
+  .body th, .body td { border: 1px solid var(--border); padding: 5px 9px; text-align: left; vertical-align: top; }
   .body th { background: #1b212a; font-weight: 600; }
-  .body code {
-    font-family: ui-monospace, Consolas, monospace;
-    font-size: 13px;
-    background: #0b0e13;
-    border: 1px solid var(--border);
-    border-radius: 5px;
-    padding: 1px 5px;
-  }
-  .body pre {
-    background: #0b0e13;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 10px 12px;
-    overflow-x: auto;
-  }
+  .body code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; background: #0b0e13; border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; }
+  .body pre { background: #0b0e13; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
   .body pre code { border: 0; padding: 0; background: transparent; }
   .body ul, .body ol { margin: 6px 0; padding-left: 22px; }
   .body p { margin: 6px 0; }
   .body p:first-child { margin-top: 0; }
   .body p:last-child { margin-bottom: 0; }
 
-  details.tools {
-    margin-bottom: 10px;
-    border: 1px dashed var(--border);
-    border-radius: 9px;
-    padding: 6px 10px;
-    font-size: 12px;
-    color: var(--muted);
-  }
+  details.tools { margin-bottom: 10px; border: 1px dashed var(--border); border-radius: 9px; padding: 6px 10px; font-size: 12px; color: var(--muted); }
   details.tools summary { cursor: pointer; list-style: none; }
   details.tools summary::-webkit-details-marker { display: none; }
   details.tools summary::before { content: "▸ "; }
   details.tools[open] summary::before { content: "▾ "; }
   .tool-list { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
-  .tool {
-    font-family: ui-monospace, Consolas, monospace;
-    font-size: 11.5px;
-    color: var(--muted);
-    word-break: break-all;
-  }
+  .tool { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: var(--muted); word-break: break-all; }
   .chart { width: 100%; height: 260px; margin-top: 10px; }
 
-  .meta {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-top: 6px;
-    padding: 0 2px;
-    font-size: 11px;
-    color: var(--muted);
-  }
+  .meta { display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 0 2px; font-size: 11px; color: var(--muted); }
   .msg.user .meta { justify-content: flex-end; }
-  .meta button {
-    background: none;
-    border: 0;
-    color: var(--muted);
-    font-size: 11px;
-    padding: 0;
-    border-radius: 0;
-  }
+  .meta button { background: none; border: 0; color: var(--muted); font-size: 11px; padding: 0; border-radius: 0; box-shadow: none; }
   .meta button:hover { color: var(--text); }
 
   form {
-    display: flex;
-    align-items: flex-end;
-    gap: 8px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 8px 8px 8px 14px;
-    transition: border-color .15s;
+    display: flex; align-items: flex-end; gap: 8px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 16px; padding: 8px 8px 8px 14px;
+    transition: border-color .15s, box-shadow .15s;
   }
-  form:focus-within {
-    border-color: var(--warm);
-    box-shadow: 0 0 0 3px rgba(255, 138, 179, .12);
-  }
+  form:focus-within { border-color: var(--warm); box-shadow: 0 0 0 3px rgba(255, 138, 179, .12); }
   textarea {
-    flex: 1;
-    resize: none;
-    border: 0;
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-    outline: none;
-    max-height: 160px;
-    padding: 8px 0;
+    flex: 1; resize: none; border: 0; background: transparent; color: var(--text);
+    font: inherit; outline: none; max-height: 160px; padding: 8px 0;
   }
-  button.send {
-    width: 38px; height: 38px;
-    padding: 0;
-    border-radius: 11px;
-    display: grid; place-items: center;
-    flex: 0 0 auto;
-    background: var(--grad);
-    box-shadow: 0 4px 14px rgba(255, 95, 158, .28);
-  }
+  button.send { width: 38px; height: 38px; padding: 0; border-radius: 11px; display: grid; place-items: center; flex: 0 0 auto; }
   button.send svg { width: 18px; height: 18px; }
   #hint { margin: 0; color: var(--muted); font-size: 11.5px; text-align: center; }
+
+  @media (max-width: 760px) {
+    aside { display: none; }
+    main { padding: 12px; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <header>
-    <div class="brand">
-      <div class="logo">z</div>
-      <div class="titles">
-        <h1>zabbot</h1>
-        <p>мониторинг Zabbix обычным языком</p>
-      </div>
+<div class="shell">
+  <aside>
+    <div class="side-top">
+      <div class="brand-mini"><div class="logo">z</div><span>zabbot</span></div>
+      <button id="new-chat" class="new" type="button" title="Новый чат">+</button>
     </div>
-    <div class="actions">
-      <button id="new-chat" class="ghost" type="button">Новый чат</button>
-      <button id="logout" class="ghost" type="button">Выйти</button>
+    <div id="sessions" class="sessions"></div>
+    <div class="side-bottom">
+      <button id="logout" class="ghost" type="button" style="width:100%">Выйти</button>
     </div>
-  </header>
+  </aside>
 
-  <section id="empty">
-    <h2>Чем помочь?</h2>
-    <p>Спросите о состоянии серверов - отвечу данными из Zabbix</p>
-    <div id="suggestions" class="suggestions"></div>
-  </section>
+  <main>
+    <header>
+      <h1 id="chat-title">Новый чат</h1>
+      <span>мониторинг Zabbix обычным языком</span>
+    </header>
 
-  <section id="log"></section>
+    <section id="empty">
+      <h2>Чем помочь?</h2>
+      <p>Спросите о состоянии серверов - отвечу данными из Zabbix</p>
+      <div id="suggestions" class="suggestions"></div>
+    </section>
 
-  <form id="form">
-    <textarea id="input" rows="1" placeholder="Спросите про серверы, метрики или проблемы…"></textarea>
-    <button id="send" class="send" type="submit" title="Отправить">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M4 12h15"></path><path d="M13 6l6 6-6 6"></path>
-      </svg>
-    </button>
-  </form>
-  <p id="hint">Enter - отправить, Shift+Enter - новая строка</p>
-</main>
+    <section id="log"></section>
+
+    <form id="form">
+      <textarea id="input" rows="1" placeholder="Спросите про серверы, метрики или проблемы…"></textarea>
+      <button id="send" class="send" type="submit" title="Отправить">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 12h15"></path><path d="M13 6l6 6-6 6"></path>
+        </svg>
+      </button>
+    </form>
+    <p id="hint">Enter - отправить, Shift+Enter - новая строка</p>
+  </main>
+</div>
 
 <script src="/vendor/marked.min.js"></script>
 <script src="/vendor/echarts.min.js"></script>
@@ -349,9 +256,13 @@ const input = document.getElementById("input");
 const send = document.getElementById("send");
 const empty = document.getElementById("empty");
 const suggestions = document.getElementById("suggestions");
-const newChat = document.getElementById("new-chat");
+const sessionList = document.getElementById("sessions");
+const chatTitle = document.getElementById("chat-title");
 const charts = [];
 let history = [];
+let currentSession = null;
+let toolBox = null;
+let toolCount = 0;
 
 const EXAMPLES = [
   "Что сейчас сломано?",
@@ -378,15 +289,13 @@ function setEmpty(visible) {
   empty.hidden = !visible;
 }
 
-function now() {
-  return new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+function fmtTime(ts) {
+  const date = ts ? new Date(ts * 1000) : new Date();
+  return date.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
 }
 
 function escapeHtml(text) {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 function renderMarkdown(text) {
@@ -424,8 +333,7 @@ function addChart(bubble, spec) {
     grid: { left: 56, right: 18, top: series.length > 1 ? 62 : 48, bottom: 34 },
     title: {
       text: spec.units ? `${spec.title || ""}, ${spec.units}` : spec.title || "",
-      left: 0,
-      top: 0,
+      left: 0, top: 0,
       textStyle: { color: "#e7e9ee", fontSize: 13, fontWeight: 600 },
     },
     tooltip: { trigger: "axis" },
@@ -433,22 +341,15 @@ function addChart(bubble, spec) {
     xAxis: {
       type: "time",
       axisLabel: {
-        color: "#8b94a3",
-        hideOverlap: true,
+        color: "#8b94a3", hideOverlap: true,
         formatter: (value) => {
           const date = new Date(value);
-          const hh = String(date.getHours()).padStart(2, "0");
-          const mm = String(date.getMinutes()).padStart(2, "0");
-          return `${hh}:${mm}`;
+          return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
         },
       },
       axisLine: { lineStyle: { color: "#241f2a" } },
     },
-    yAxis: {
-      type: "value",
-      axisLabel: { color: "#8b94a3" },
-      splitLine: { lineStyle: { color: "#191420" } },
-    },
+    yAxis: { type: "value", axisLabel: { color: "#8b94a3" }, splitLine: { lineStyle: { color: "#191420" } } },
     series,
   });
 
@@ -464,7 +365,7 @@ function pluralTools(count) {
   return "инструментов";
 }
 
-function addMessage(role, text) {
+function addMessage(role, text, ts) {
   const el = document.createElement("div");
   el.className = `msg ${role}`;
 
@@ -486,7 +387,7 @@ function addMessage(role, text) {
   const meta = document.createElement("div");
   meta.className = "meta";
   const time = document.createElement("span");
-  time.textContent = now();
+  time.textContent = fmtTime(ts);
   meta.appendChild(time);
 
   let copyButton = null;
@@ -518,9 +419,6 @@ function addMessage(role, text) {
   return { el, bubble, body, copyButton };
 }
 
-let toolBox = null;
-let toolCount = 0;
-
 function addTool(name, args) {
   if (!toolBox) {
     toolBox = document.createElement("details");
@@ -542,16 +440,114 @@ function addTool(name, args) {
   toolBox.list.appendChild(chip);
 }
 
-function resetChat() {
+function clearChatView() {
   log.innerHTML = "";
   history = [];
   charts.forEach((chart) => chart.dispose());
   charts.length = 0;
   toolBox = null;
   toolCount = 0;
+}
+
+function resetChat() {
+  clearChatView();
+  currentSession = null;
+  chatTitle.textContent = "Новый чат";
+  document.querySelectorAll(".session.active").forEach((el) => el.classList.remove("active"));
   setEmpty(true);
   input.focus();
 }
+
+// --- sessions -------------------------------------------------------
+
+async function loadSessions() {
+  try {
+    const response = await fetch("/api/sessions");
+    if (!response.ok) return;
+    const sessions = await response.json();
+    renderSessions(sessions);
+  } catch (error) {
+    /* ignore */
+  }
+}
+
+function renderSessions(sessions) {
+  sessionList.innerHTML = "";
+  if (!sessions.length) {
+    const emptyHint = document.createElement("div");
+    emptyHint.className = "side-empty";
+    emptyHint.textContent = "Пока нет диалогов";
+    sessionList.appendChild(emptyHint);
+    return;
+  }
+
+  sessions.forEach((session) => {
+    const item = document.createElement("div");
+    item.className = "session";
+    if (session.id === currentSession) item.classList.add("active");
+
+    const title = document.createElement("span");
+    title.className = "title";
+    title.textContent = session.title;
+    title.title = session.title;
+    title.addEventListener("click", () => openSession(session.id));
+
+    const del = document.createElement("button");
+    del.className = "del";
+    del.type = "button";
+    del.textContent = "×";
+    del.title = "Удалить";
+    del.addEventListener("click", async (event) => {
+      event.stopPropagation();
+      await fetch(`/api/sessions/${session.id}`, { method: "DELETE" });
+      if (currentSession === session.id) resetChat();
+      loadSessions();
+    });
+
+    item.appendChild(title);
+    item.appendChild(del);
+    sessionList.appendChild(item);
+  });
+}
+
+async function openSession(sessionId) {
+  try {
+    const response = await fetch(`/api/sessions/${sessionId}`);
+    if (!response.ok) return;
+    const data = await response.json();
+
+    clearChatView();
+    currentSession = sessionId;
+    setEmpty(false);
+
+    document.querySelectorAll(".session.active").forEach((el) => el.classList.remove("active"));
+
+    if (data.messages.length) {
+      chatTitle.textContent = data.messages[0].content.slice(0, 60);
+    }
+
+    data.messages.forEach((message) => {
+      const { el, body, copyButton } = addMessage(message.role, message.content, message.created_at);
+      if (message.role === "assistant") {
+        body.classList.add("rendered");
+        body.innerHTML = renderMarkdown(message.content);
+        el.dataset.raw = message.content;
+        if (copyButton) copyButton.hidden = false;
+        history.push({ role: "assistant", content: message.content });
+      } else {
+        history.push({ role: "user", content: message.content });
+      }
+    });
+
+    history = history.slice(-10);
+    log.scrollTop = log.scrollHeight;
+    loadSessions();
+  } catch (error) {
+    /* ignore */
+  }
+}
+
+// --- chat -----------------------------------------------------------
 
 input.addEventListener("input", () => {
   input.style.height = "auto";
@@ -565,7 +561,7 @@ input.addEventListener("keydown", (event) => {
   }
 });
 
-newChat.addEventListener("click", resetChat);
+document.getElementById("new-chat").addEventListener("click", resetChat);
 
 document.getElementById("logout").addEventListener("click", async () => {
   try {
@@ -584,8 +580,13 @@ form.addEventListener("submit", async (event) => {
   input.style.height = "auto";
   send.disabled = true;
   setEmpty(false);
+  if (chatTitle.textContent === "Новый чат") {
+    chatTitle.textContent = question.slice(0, 60);
+  }
 
+  history.push({ role: "user", content: question });
   addMessage("user", question);
+
   const { el, bubble, body, copyButton } = addMessage("assistant", "думаю…");
   body.classList.add("pending");
   toolBox = null;
@@ -597,7 +598,7 @@ form.addEventListener("submit", async (event) => {
     const response = await fetch("/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: question, history }),
+      body: JSON.stringify({ message: question, session_id: currentSession, history: history.slice(-10) }),
     });
     if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
 
@@ -623,12 +624,11 @@ form.addEventListener("submit", async (event) => {
           continue;
         }
 
-        if (payload.type === "tool") {
+        if (payload.type === "session") {
+          currentSession = payload.id;
+        } else if (payload.type === "tool") {
           addTool(payload.name, payload.arguments);
-          if (toolCount === 1) {
-            // Insert the collapsible block above the answer text.
-            bubble.insertBefore(toolBox, body);
-          }
+          if (toolCount === 1) bubble.insertBefore(toolBox, body);
         } else if (payload.type === "chart") {
           addChart(bubble, payload.spec);
         } else if (payload.type === "answer") {
@@ -653,9 +653,9 @@ form.addEventListener("submit", async (event) => {
     send.disabled = false;
     input.focus();
     if (answer) {
-      history.push({ role: "user", content: question });
       history.push({ role: "assistant", content: answer });
       history = history.slice(-10);
+      loadSessions();
     }
   }
 });
@@ -666,6 +666,7 @@ window.addEventListener("resize", () => {
 
 buildSuggestions();
 setEmpty(true);
+loadSessions();
 input.focus();
 </script>
 </body>
