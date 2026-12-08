@@ -26,7 +26,24 @@
     color: var(--text);
     font: 15px/1.6 -apple-system, "Segoe UI", Roboto, sans-serif;
   }
-  .shell { display: flex; height: 100vh; }
+  .shell { display: flex; height: 100vh; position: relative; }
+  .backdrop { display: none; }
+
+  .icon-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    width: 32px; height: 32px;
+    border-radius: 9px;
+    display: grid; place-items: center;
+    padding: 0;
+    box-shadow: none;
+    font-size: 15px;
+    flex: 0 0 auto;
+  }
+  .icon-btn:hover { color: var(--text); border-color: var(--warm); }
+  .new-top { display: none; margin-left: auto; }
+  #toggle-sidebar { position: fixed; left: 16px; top: 14px; z-index: 30; }
 
   /* --- sidebar --- */
   aside {
@@ -38,8 +55,18 @@
     flex-direction: column;
     padding: 14px 12px;
     gap: 12px;
+    transition: flex-basis .2s ease, width .2s ease, padding .2s ease;
+    overflow: hidden;
   }
-  .side-top { display: flex; align-items: center; gap: 10px; }
+  .shell.collapsed aside {
+    width: 0;
+    flex-basis: 0;
+    padding-left: 0;
+    padding-right: 0;
+    border-right: 0;
+  }
+  .shell.collapsed .new-top { display: grid; }
+  .side-top { display: flex; align-items: center; gap: 10px; padding-left: 40px; }
   .brand-mini { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 15px; flex: 1; }
   .logo {
     width: 30px; height: 30px;
@@ -93,9 +120,16 @@
     max-width: 900px;
     margin: 0 auto;
   }
-  header { display: flex; align-items: baseline; gap: 10px; }
-  header h1 { margin: 0; font-size: 16px; font-weight: 600; }
-  header span { color: var(--muted); font-size: 12.5px; }
+  header { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .titles { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  header h1 {
+    margin: 0; font-size: 16px; font-weight: 600;
+    min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  header .subtitle {
+    color: var(--muted); font-size: 12.5px;
+    white-space: nowrap; flex: 0 0 auto;
+  }
 
   button {
     font: inherit;
@@ -126,7 +160,7 @@
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }
   #empty p { margin: -10px 0 0; color: var(--muted); font-size: 13.5px; }
-  .suggestions { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; width: 100%; max-width: 640px; }
+  .suggestions { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; width: 100%; max-width: 560px; }
   .suggestions button {
     background: var(--panel); border: 1px solid var(--border); color: var(--text);
     text-align: left; padding: 12px 14px; font-size: 13.5px; font-weight: 400;
@@ -138,6 +172,7 @@
     flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 18px;
     padding-right: 6px; scroll-behavior: smooth;
   }
+  #log:empty { display: none; }
   .msg { display: flex; gap: 12px; align-items: flex-start; animation: appear .18s ease-out; }
   @keyframes appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
   .msg.user { flex-direction: row-reverse; }
@@ -202,8 +237,33 @@
   button.send svg { width: 18px; height: 18px; }
   #hint { margin: 0; color: var(--muted); font-size: 11.5px; text-align: center; }
 
+  @media (max-width: 968px) {
+    .shell.collapsed header { padding-left: 44px; }
+  }
+
   @media (max-width: 760px) {
-    aside { display: none; }
+    aside {
+      position: fixed;
+      top: 0; bottom: 0; left: 0;
+      z-index: 20;
+      width: 264px;
+      flex-basis: 264px;
+      transform: translateX(-100%);
+      transition: transform .2s ease;
+      padding: 14px 12px;
+      border-right: 1px solid var(--border);
+      box-shadow: 0 0 40px rgba(0, 0, 0, .55);
+    }
+    .shell:not(.collapsed) aside { transform: none; }
+    .shell:not(.collapsed) .backdrop {
+      display: block;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, .45);
+      z-index: 10;
+    }
+    .shell.collapsed aside { width: 264px; flex-basis: 264px; padding: 14px 12px; }
+    header .subtitle { display: none; }
     main { padding: 12px; }
   }
 </style>
@@ -221,10 +281,16 @@
     </div>
   </aside>
 
+  <div id="backdrop" class="backdrop"></div>
+
   <main>
     <header>
-      <h1 id="chat-title">Новый чат</h1>
-      <span>мониторинг Zabbix обычным языком</span>
+      <button id="toggle-sidebar" class="icon-btn" type="button" title="Показать или скрыть историю">☰</button>
+      <div class="titles">
+        <h1 id="chat-title">Новый чат</h1>
+        <span class="subtitle">мониторинг Zabbix обычным языком</span>
+      </div>
+      <button id="new-chat-top" class="icon-btn new-top" type="button" title="Новый чат">+</button>
     </header>
 
     <section id="empty">
@@ -263,6 +329,26 @@ let history = [];
 let currentSession = null;
 let toolBox = null;
 let toolCount = 0;
+
+const shell = document.querySelector(".shell");
+const toggleSidebar = document.getElementById("toggle-sidebar");
+const backdrop = document.getElementById("backdrop");
+const narrowQuery = window.matchMedia("(max-width: 760px)");
+
+function setSidebar(open, persist) {
+  shell.classList.toggle("collapsed", !open);
+  if (persist) localStorage.setItem("zabbot.sidebar", open ? "open" : "closed");
+  setTimeout(() => charts.forEach((chart) => chart.resize()), 220);
+}
+
+const savedSidebar = localStorage.getItem("zabbot.sidebar");
+setSidebar(savedSidebar ? savedSidebar === "open" : !narrowQuery.matches, false);
+
+toggleSidebar.addEventListener("click", () =>
+  setSidebar(shell.classList.contains("collapsed"), true)
+);
+backdrop.addEventListener("click", () => setSidebar(false, true));
+document.getElementById("new-chat-top").addEventListener("click", resetChat);
 
 const EXAMPLES = [
   "Что сейчас сломано?",
@@ -542,6 +628,7 @@ async function openSession(sessionId) {
     history = history.slice(-10);
     log.scrollTop = log.scrollHeight;
     loadSessions();
+    if (narrowQuery.matches) setSidebar(false, false);
   } catch (error) {
     /* ignore */
   }
