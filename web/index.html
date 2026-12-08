@@ -54,6 +54,7 @@
     height: 1px;
     background: linear-gradient(90deg, transparent, rgba(255, 122, 168, .45), rgba(139, 92, 246, .45), transparent);
   }
+  .actions { display: flex; gap: 8px; }
   .brand { display: flex; align-items: center; gap: 12px; }
   .logo {
     width: 34px; height: 34px;
@@ -314,7 +315,10 @@
         <p>мониторинг Zabbix обычным языком</p>
       </div>
     </div>
-    <button id="new-chat" class="ghost" type="button">Новый чат</button>
+    <div class="actions">
+      <button id="new-chat" class="ghost" type="button">Новый чат</button>
+      <button id="logout" class="ghost" type="button">Выйти</button>
+    </div>
   </header>
 
   <section id="empty">
@@ -562,6 +566,14 @@ input.addEventListener("keydown", (event) => {
 });
 
 newChat.addEventListener("click", resetChat);
+
+document.getElementById("logout").addEventListener("click", async () => {
+  try {
+    await fetch("/logout", { method: "POST" });
+  } finally {
+    window.location.href = "/login";
+  }
+});
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();

@@ -16,6 +16,11 @@ class Settings(BaseSettings):
     zabbix_user: str | None = None
     zabbix_password: str | None = None
 
+    # HTTP basic auth for the web UI and API
+    app_user: str = "admin"
+    app_password: str | None = None
+    app_secret: str | None = None
+
     # LLM (OpenAI-compatible providers)
     llm_provider: str = "openrouter"
     llm_base_url: str = "https://openrouter.ai/api/v1"
