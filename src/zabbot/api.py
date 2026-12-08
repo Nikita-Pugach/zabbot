@@ -54,6 +54,10 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class RenameRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
+
+
 # --- session cookie -------------------------------------------------
 
 
@@ -155,10 +159,27 @@ def list_sessions(request: Request) -> list[dict[str, Any]]:
 
 @app.get("/api/sessions/{session_id}")
 def session_messages(session_id: str, request: Request) -> dict[str, Any]:
-    messages = Storage().get_messages(request.state.username, session_id)
-    if messages is None:
+    storage = Storage()
+    session = storage.get_session(request.state.username, session_id)
+    if session is None:
         raise HTTPException(status_code=404, detail="session not found")
-    return {"id": session_id, "messages": messages}
+    return {
+        "id": session_id,
+        "title": session["title"],
+        "messages": storage.get_messages(request.state.username, session_id) or [],
+    }
+
+
+@app.patch("/api/sessions/{session_id}")
+def rename_session(
+    session_id: str, payload: RenameRequest, request: Request
+) -> dict[str, str]:
+    title = payload.title.strip()
+    if not title:
+        raise HTTPException(status_code=422, detail="title must not be empty")
+    if not Storage().rename_session(request.state.username, session_id, title):
+        raise HTTPException(status_code=404, detail="session not found")
+    return {"id": session_id, "title": title[:80]}
 
 
 @app.delete("/api/sessions/{session_id}")

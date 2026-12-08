@@ -67,6 +67,27 @@ def test_unknown_session_returns_404(client):
     client.post("/login", json={"username": "admin", "password": "secret"})
     assert client.get("/api/sessions/nope").status_code == 404
     assert client.delete("/api/sessions/nope").status_code == 404
+    assert client.patch("/api/sessions/nope", json={"title": "x"}).status_code == 404
+
+
+def test_rename_requires_auth(client):
+    assert client.patch("/api/sessions/x", json={"title": "x"}).status_code == 401
+
+
+def test_rename_session(client):
+    client.post("/login", json={"username": "admin", "password": "secret"})
+    session_id = api.Storage().create_session("admin", "старое")
+    response = client.patch(f"/api/sessions/{session_id}", json={"title": "новое"})
+    assert response.status_code == 200
+    assert response.json()["title"] == "новое"
+    assert client.get(f"/api/sessions/{session_id}").json()["title"] == "новое"
+
+
+def test_rename_rejects_blank_titles(client):
+    client.post("/login", json={"username": "admin", "password": "secret"})
+    session_id = api.Storage().create_session("admin", "q")
+    assert client.patch(f"/api/sessions/{session_id}", json={"title": ""}).status_code == 422
+    assert client.patch(f"/api/sessions/{session_id}", json={"title": "   "}).status_code == 422
 
 
 def test_missing_password_blocks(monkeypatch):

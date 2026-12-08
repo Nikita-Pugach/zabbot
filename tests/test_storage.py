@@ -53,3 +53,23 @@ def test_list_is_ordered_by_activity(store):
     second = store.create_session("admin", "second")
     store.add_message(first, "user", "обновление")
     assert store.list_sessions("admin")[0]["id"] == first
+
+
+def test_rename_changes_title(store):
+    session_id = store.create_session("admin", "старое")
+    assert store.rename_session("admin", session_id, "новое") is True
+    assert store.list_sessions("admin")[0]["title"] == "новое"
+    assert store.get_session("admin", session_id)["title"] == "новое"
+
+
+def test_rename_trims_and_truncates(store):
+    session_id = store.create_session("admin", "q")
+    store.rename_session("admin", session_id, "  " + "x" * 200 + "  ")
+    assert store.get_session("admin", session_id)["title"] == "x" * 80
+
+
+def test_rename_is_isolated(store):
+    session_id = store.create_session("admin", "q")
+    assert store.rename_session("other", session_id, "взлом") is False
+    assert store.rename_session("admin", "missing", "x") is False
+    assert store.get_session("admin", session_id)["title"] == "q"

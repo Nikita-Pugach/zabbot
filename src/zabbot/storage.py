@@ -69,6 +69,24 @@ class Storage:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    def get_session(self, username: str, session_id: str) -> dict[str, Any] | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT id, title, updated_at FROM sessions"
+                " WHERE id = ? AND username = ?",
+                (session_id, username),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def rename_session(self, username: str, session_id: str, title: str) -> bool:
+        cleaned = title.strip()[:80] or "Без названия"
+        with self._connect() as conn:
+            cursor = conn.execute(
+                "UPDATE sessions SET title = ? WHERE id = ? AND username = ?",
+                (cleaned, session_id, username),
+            )
+            return cursor.rowcount > 0
+
     def get_messages(self, username: str, session_id: str) -> list[dict[str, Any]] | None:
         with self._connect() as conn:
             owner = conn.execute(
