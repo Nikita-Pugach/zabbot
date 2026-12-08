@@ -24,7 +24,7 @@
       radial-gradient(900px 520px at 50% -12%, rgba(255, 122, 168, .07), transparent 70%),
       var(--bg);
     color: var(--text);
-    font: 15px/1.6 -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 16px/1.6 -apple-system, "Segoe UI", Roboto, sans-serif;
   }
   .shell { display: flex; height: 100vh; position: relative; }
   .backdrop { display: none; }
@@ -33,17 +33,18 @@
     background: transparent;
     border: 1px solid var(--border);
     color: var(--muted);
-    width: 32px; height: 32px;
-    border-radius: 9px;
+    width: 38px; height: 38px;
+    border-radius: 11px;
     display: grid; place-items: center;
     padding: 0;
     box-shadow: none;
-    font-size: 15px;
+    font-size: 18px;
     flex: 0 0 auto;
   }
   .icon-btn:hover { color: var(--text); border-color: var(--warm); }
+  .icon-btn svg { width: 20px; height: 20px; }
   .new-top { display: none; margin-left: auto; }
-  #toggle-sidebar { position: fixed; left: 16px; top: 14px; z-index: 30; }
+  #toggle-sidebar { position: fixed; left: 16px; top: 16px; z-index: 30; }
 
   /* --- sidebar --- */
   aside {
@@ -66,33 +67,23 @@
     border-right: 0;
   }
   .shell.collapsed .new-top { display: grid; }
-  .side-top { display: flex; align-items: center; gap: 10px; padding-left: 40px; }
-  .brand-mini { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 15px; flex: 1; }
+  .side-top { display: flex; align-items: center; gap: 10px; padding-left: 46px; }
+  .brand-mini { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 16px; flex: 1; }
   .logo {
-    width: 30px; height: 30px;
-    border-radius: 9px;
+    width: 38px; height: 38px;
+    border-radius: 11px;
     background: var(--grad);
     display: grid; place-items: center;
-    font-weight: 700; font-size: 15px; color: #fff;
+    font-weight: 700; font-size: 18px; color: #fff;
     box-shadow: 0 4px 14px rgba(255, 95, 158, .3);
   }
-  button.new {
-    background: transparent;
-    border: 1px solid var(--border);
-    color: var(--text);
-    border-radius: 9px;
-    padding: 6px 10px;
-    font-size: 13px;
-    cursor: pointer;
-  }
-  button.new:hover { border-color: var(--warm); }
   .sessions { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
   .session {
     display: flex; align-items: center; gap: 6px;
     padding: 8px 10px;
     border-radius: 9px;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14.5px;
     cursor: pointer;
     border: 1px solid transparent;
   }
@@ -106,7 +97,7 @@
   .session:hover .del { display: block; }
   .session .del:hover { color: #ff7b7b; }
   .side-bottom { border-top: 1px solid var(--border); padding-top: 10px; }
-  .side-empty { color: #5d6472; font-size: 12.5px; padding: 6px 10px; }
+  .side-empty { color: #5d6472; font-size: 13.5px; padding: 6px 10px; }
 
   /* --- main --- */
   main {
@@ -123,11 +114,11 @@
   header { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .titles { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
   header h1 {
-    margin: 0; font-size: 16px; font-weight: 600;
+    margin: 0; font-size: 17px; font-weight: 600;
     min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   header .subtitle {
-    color: var(--muted); font-size: 12.5px;
+    color: var(--muted); font-size: 14px;
     white-space: nowrap; flex: 0 0 auto;
   }
 
@@ -147,23 +138,23 @@
     border: 1px solid var(--border);
     color: var(--muted);
     box-shadow: none;
-    padding: 7px 13px;
-    font-size: 13px;
+    padding: 8px 14px;
+    font-size: 14.5px;
   }
   button.ghost:hover { color: var(--text); border-color: var(--warm); }
 
   #empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding-bottom: 30px; }
   #empty[hidden] { display: none; }
   #empty h2 {
-    margin: 0; font-size: 24px; font-weight: 600;
+    margin: 0; font-size: 26px; font-weight: 600;
     background: var(--grad);
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }
-  #empty p { margin: -10px 0 0; color: var(--muted); font-size: 13.5px; }
+  #empty p { margin: -10px 0 0; color: var(--muted); font-size: 15px; }
   .suggestions { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; width: 100%; max-width: 560px; }
   .suggestions button {
     background: var(--panel); border: 1px solid var(--border); color: var(--text);
-    text-align: left; padding: 12px 14px; font-size: 13.5px; font-weight: 400;
+    text-align: left; padding: 14px 16px; font-size: 15px; font-weight: 400;
     border-radius: 12px; box-shadow: none; transition: border-color .15s, transform .15s;
   }
   .suggestions button:hover { border-color: var(--warm); transform: translateY(-1px); }
@@ -177,9 +168,9 @@
   @keyframes appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
   .msg.user { flex-direction: row-reverse; }
   .avatar {
-    flex: 0 0 auto; width: 30px; height: 30px; border-radius: 9px;
+    flex: 0 0 auto; width: 38px; height: 38px; border-radius: 11px;
     background: #1a1520; color: #d9b6c9; display: grid; place-items: center;
-    font-size: 12.5px; font-weight: 700; border: 1px solid #2e2433;
+    font-size: 14px; font-weight: 700; border: 1px solid #2e2433;
   }
   .msg.user .avatar { background: var(--grad); color: #fff; border-color: transparent; box-shadow: 0 3px 10px rgba(255, 95, 158, .28); }
   .content { min-width: 0; max-width: 100%; }
@@ -187,7 +178,7 @@
   .msg.assistant .content { flex: 1; min-width: 0; }
   .msg.user .content { max-width: 80%; }
   .bubble {
-    padding: 12px 16px; border-radius: 14px;
+    padding: 13px 17px; border-radius: 14px;
     background: var(--panel); border: 1px solid var(--border);
     white-space: pre-wrap; word-break: break-word;
     width: fit-content; max-width: 100%;
@@ -197,10 +188,10 @@
   .body.pending { color: var(--muted); }
   .body.error { color: #ff7b7b; }
   .body.rendered { white-space: normal; }
-  .body table { border-collapse: collapse; margin: 8px 0; font-size: 13.5px; display: block; overflow-x: auto; }
+  .body table { border-collapse: collapse; margin: 8px 0; font-size: 14.5px; display: block; overflow-x: auto; }
   .body th, .body td { border: 1px solid var(--border); padding: 5px 9px; text-align: left; vertical-align: top; }
   .body th { background: #1b212a; font-weight: 600; }
-  .body code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; background: #0b0e13; border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; }
+  .body code { font-family: ui-monospace, Consolas, monospace; font-size: 13.5px; background: #0b0e13; border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; }
   .body pre { background: #0b0e13; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
   .body pre code { border: 0; padding: 0; background: transparent; }
   .body ul, .body ol { margin: 6px 0; padding-left: 22px; }
@@ -208,18 +199,18 @@
   .body p:first-child { margin-top: 0; }
   .body p:last-child { margin-bottom: 0; }
 
-  details.tools { margin-bottom: 10px; border: 1px dashed var(--border); border-radius: 9px; padding: 6px 10px; font-size: 12px; color: var(--muted); }
+  details.tools { margin-bottom: 10px; border: 1px dashed var(--border); border-radius: 9px; padding: 6px 10px; font-size: 13px; color: var(--muted); }
   details.tools summary { cursor: pointer; list-style: none; }
   details.tools summary::-webkit-details-marker { display: none; }
   details.tools summary::before { content: "▸ "; }
   details.tools[open] summary::before { content: "▾ "; }
   .tool-list { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
-  .tool { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: var(--muted); word-break: break-all; }
+  .tool { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; color: var(--muted); word-break: break-all; }
   .chart { width: 100%; height: 260px; margin-top: 10px; }
 
-  .meta { display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 0 2px; font-size: 11px; color: var(--muted); }
+  .meta { display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 0 2px; font-size: 12.5px; color: var(--muted); }
   .msg.user .meta { justify-content: flex-end; }
-  .meta button { background: none; border: 0; color: var(--muted); font-size: 11px; padding: 0; border-radius: 0; box-shadow: none; }
+  .meta button { background: none; border: 0; color: var(--muted); font-size: 12.5px; padding: 0; border-radius: 0; box-shadow: none; }
   .meta button:hover { color: var(--text); }
 
   form {
@@ -233,12 +224,12 @@
     flex: 1; resize: none; border: 0; background: transparent; color: var(--text);
     font: inherit; outline: none; max-height: 160px; padding: 8px 0;
   }
-  button.send { width: 38px; height: 38px; padding: 0; border-radius: 11px; display: grid; place-items: center; flex: 0 0 auto; }
-  button.send svg { width: 18px; height: 18px; }
-  #hint { margin: 0; color: var(--muted); font-size: 11.5px; text-align: center; }
+  button.send { width: 44px; height: 44px; padding: 0; border-radius: 13px; display: grid; place-items: center; flex: 0 0 auto; }
+  button.send svg { width: 20px; height: 20px; }
+  #hint { margin: 0; color: var(--muted); font-size: 13px; text-align: center; }
 
   @media (max-width: 968px) {
-    .shell.collapsed header { padding-left: 44px; }
+    .shell.collapsed header { padding-left: 46px; }
   }
 
   @media (max-width: 760px) {
@@ -273,7 +264,11 @@
   <aside>
     <div class="side-top">
       <div class="brand-mini"><div class="logo">z</div><span>zabbot</span></div>
-      <button id="new-chat" class="new" type="button" title="Новый чат">+</button>
+      <button id="new-chat" class="icon-btn" type="button" title="Новый чат" aria-label="Новый чат">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 5v14M5 12h14"></path>
+        </svg>
+      </button>
     </div>
     <div id="sessions" class="sessions"></div>
     <div class="side-bottom">
@@ -285,12 +280,20 @@
 
   <main>
     <header>
-      <button id="toggle-sidebar" class="icon-btn" type="button" title="Показать или скрыть историю">☰</button>
+      <button id="toggle-sidebar" class="icon-btn" type="button" title="Показать или скрыть историю" aria-label="Показать или скрыть историю">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 7h16M4 12h16M4 17h16"></path>
+        </svg>
+      </button>
       <div class="titles">
         <h1 id="chat-title">Новый чат</h1>
         <span class="subtitle">мониторинг Zabbix обычным языком</span>
       </div>
-      <button id="new-chat-top" class="icon-btn new-top" type="button" title="Новый чат">+</button>
+      <button id="new-chat-top" class="icon-btn new-top" type="button" title="Новый чат" aria-label="Новый чат">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 5v14M5 12h14"></path>
+        </svg>
+      </button>
     </header>
 
     <section id="empty">
