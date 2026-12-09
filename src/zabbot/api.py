@@ -11,6 +11,7 @@ import hashlib
 import hmac
 import json
 import secrets
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -25,7 +26,7 @@ from fastapi.responses import (
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .agent.agent import Agent
+from .agent.agent import Agent, AgentCancelled
 from .config import Settings
 from .llm.client import LLMClient
 from .storage import Storage
@@ -235,6 +236,7 @@ async def chat(payload: ChatRequest, request: Request) -> StreamingResponse:
     loop = asyncio.get_running_loop()
     queue: asyncio.Queue[str | None] = asyncio.Queue()
     history = payload.history[-10:]
+    cancelled = threading.Event()
 
     def emit(event: dict[str, Any]) -> None:
         loop.call_soon_threadsafe(queue.put_nowait, _sse(event))
@@ -251,9 +253,13 @@ async def chat(payload: ChatRequest, request: Request) -> StreamingResponse:
                 settings.llm_model or "unknown",
             ) as llm:
                 agent = Agent(zabbix, llm, on_event=emit)
-                answer = agent.run(payload.message, history=history)
+                answer = agent.run(payload.message, history=history, cancel=cancelled)
+                if cancelled.is_set():
+                    return
                 storage.add_message(session_id, "assistant", answer)
                 emit({"type": "answer", "text": answer})
+        except AgentCancelled:
+            pass
         except Exception as exc:  # noqa: BLE001 - report to the client
             emit({"type": "error", "message": f"{type(exc).__name__}: {exc}"})
         finally:
@@ -262,12 +268,15 @@ async def chat(payload: ChatRequest, request: Request) -> StreamingResponse:
     loop.run_in_executor(None, work)
 
     async def stream() -> Any:
-        while True:
-            item = await queue.get()
-            if item is None:
-                break
-            yield item
-        yield _sse({"type": "done"})
+        try:
+            while True:
+                item = await queue.get()
+                if item is None:
+                    break
+                yield item
+            yield _sse({"type": "done"})
+        finally:
+            cancelled.set()
 
     return StreamingResponse(
         stream(),

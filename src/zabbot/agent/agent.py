@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
 from datetime import datetime
 from typing import Any, Callable
@@ -11,6 +12,10 @@ from typing import Any, Callable
 from ..llm.client import LLMClient
 from ..zabbix.client import ZabbixClient
 from . import tools
+
+
+class AgentCancelled(Exception):
+    """Raised when the caller stops generation."""
 
 SYSTEM_PROMPT = """Ты — ассистент по мониторингу инфраструктуры.
 
@@ -250,7 +255,15 @@ class Agent:
         self._on_event = on_event
         self._ttl_cache: dict[tuple[str, str], tuple[float, str]] = {}
 
-    def run(self, question: str, history: list[dict[str, Any]] | None = None) -> str:
+    def run(
+        self,
+        question: str,
+        history: list[dict[str, Any]] | None = None,
+        cancel: threading.Event | None = None,
+    ) -> str:
+        if cancel is not None and cancel.is_set():
+            raise AgentCancelled
+
         normalized = question.strip().lower().rstrip("?!. ")
         if normalized in IDENTITY_QUESTIONS:
             return IDENTITY_ANSWER
@@ -266,7 +279,11 @@ class Agent:
         checked = False
 
         for _ in range(self._max_steps):
+            if cancel is not None and cancel.is_set():
+                raise AgentCancelled
             message = self._llm.chat(messages, tools.tool_definitions())
+            if cancel is not None and cancel.is_set():
+                raise AgentCancelled
 
             tool_calls = message.get("tool_calls") or []
             if not tool_calls:
@@ -327,6 +344,8 @@ class Agent:
             )
 
             for call in tool_calls:
+                if cancel is not None and cancel.is_set():
+                    raise AgentCancelled
                 name = call["function"]["name"]
                 arguments = call["function"].get("arguments") or "{}"
                 key = (name, arguments)

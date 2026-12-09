@@ -341,6 +341,12 @@
   }
   button.send { width: 44px; height: 44px; padding: 0; border-radius: 13px; display: grid; place-items: center; flex: 0 0 auto; }
   button.send svg { width: 20px; height: 20px; }
+  button.send .stop-icon { display: none; }
+  button.send.stop { background: #1d1723; border: 1px solid #3a2d45; box-shadow: none; }
+  button.send.stop:hover { border-color: var(--warm); }
+  button.send.stop .arrow-icon { display: none; }
+  button.send.stop .stop-icon { display: block; }
+  .body.stopped { color: var(--muted); font-style: italic; }
   #hint { margin: 0; color: var(--muted); font-size: 13px; text-align: center; }
 
   @media (max-width: 968px) {
@@ -429,9 +435,12 @@
 
     <form id="form">
       <textarea id="input" rows="1" placeholder="Спросите про серверы, метрики или проблемы…"></textarea>
-      <button id="send" class="send" type="submit" title="Отправить">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <button id="send" class="send" type="submit" title="Отправить" aria-label="Отправить">
+        <svg class="arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M4 12h15"></path><path d="M13 6l6 6-6 6"></path>
+        </svg>
+        <svg class="stop-icon" viewBox="0 0 24 24" fill="currentColor">
+          <rect x="7" y="7" width="10" height="10" rx="2.5"></rect>
         </svg>
       </button>
     </form>
@@ -471,6 +480,8 @@ let history = [];
 let currentSession = null;
 let toolBox = null;
 let toolCount = 0;
+let busy = false;
+let activeController = null;
 
 const shell = document.querySelector(".shell");
 const toggleSidebar = document.getElementById("toggle-sidebar");
@@ -1038,14 +1049,28 @@ document.getElementById("logout").addEventListener("click", async () => {
   }
 });
 
+function setBusy(value) {
+  busy = value;
+  send.classList.toggle("stop", value);
+  send.title = value ? "Остановить" : "Отправить";
+  send.setAttribute("aria-label", send.title);
+}
+
+send.addEventListener("click", (event) => {
+  if (!send.classList.contains("stop")) return;
+  event.preventDefault();
+  if (activeController) activeController.abort();
+});
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const question = input.value.trim();
-  if (!question || send.disabled) return;
+  if (!question || busy) return;
 
   input.value = "";
   input.style.height = "auto";
-  send.disabled = true;
+  activeController = new AbortController();
+  setBusy(true);
   setEmpty(false);
   if (chatTitle.textContent === "Новый чат") {
     chatTitle.textContent = question.slice(0, 60);
@@ -1060,12 +1085,14 @@ form.addEventListener("submit", async (event) => {
   toolCount = 0;
 
   let answer = "";
+  let stopped = false;
 
   try {
     const response = await fetch("/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message: question, session_id: currentSession, history: history.slice(-10) }),
+      signal: activeController.signal,
     });
     if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
 
@@ -1113,15 +1140,27 @@ form.addEventListener("submit", async (event) => {
       }
     }
   } catch (error) {
-    body.classList.add("error");
-    body.textContent = `Не удалось получить ответ: ${error.message}`;
+    if (error.name === "AbortError") {
+      stopped = !answer;
+      if (stopped) {
+        body.classList.remove("pending");
+        body.classList.add("stopped");
+        body.textContent = "Остановлено";
+      }
+    } else {
+      body.classList.add("error");
+      body.textContent = `Не удалось получить ответ: ${error.message}`;
+    }
   } finally {
     body.classList.remove("pending");
-    send.disabled = false;
+    setBusy(false);
+    activeController = null;
     input.focus();
     if (answer) {
       history.push({ role: "assistant", content: answer });
       history = history.slice(-10);
+      loadSessions();
+    } else if (stopped) {
       loadSessions();
     }
   }
