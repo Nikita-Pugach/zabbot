@@ -6,6 +6,8 @@
 пользователь → веб-чат → FastAPI → агент (LLM + тулы) → Zabbix API
 ```
 
+![Чат zabbot](docs/screenshots/chat.png)
+
 ---
 
 ## Быстрый старт
@@ -23,7 +25,7 @@ docker compose -f compose.demo.yaml up -d --build
 ### Вариант 2: приложение к внешнему Zabbix
 
 ```bash
-cp .env.example .env     # вписать ZABBIX_URL, ZABBIX_TOKEN, LLM_API_KEY
+cp .env.example .env     # вписать ZABBIX_URL, ZABBIX_TOKEN, APP_PASSWORD, LLM_API_KEY
 docker compose up -d --build
 ```
 
@@ -176,11 +178,11 @@ uv run pytest -q
 
 ## Статус
 
-Работает: агент, все тулы, веб-чат со стримингом, графики, Docker-деплой, меню.
+Работает: агент и 11 инструментов, веб-чат, история диалогов, графики, вход по логину, Docker-демо, меню.
 
-Проверено на 12 эталонных вопросах из [`docs/vision.md`](docs/vision.md): облачная модель отвечает верно на все, локальная `qwen2.5:3b` — на 9 из 12.
+Основной провайдер — OpenRouter (`nvidia/nemotron-3-ultra-550b-a55b:free`), локальная `qwen2.5:3b` остаётся офлайн-фолбэком. На 12 эталонных вопросах из [`docs/vision.md`](docs/vision.md) облачная модель отвечает верно, локальная — на 9 из 12.
 
-Дальше: сохранение истории диалогов, автотесты, документация для диплома.
+Дальше: масштабный тест на 50–100 хостах и таблица оценки моделей.
 
 ---
 
