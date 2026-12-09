@@ -11,12 +11,12 @@ from ..zabbix import queries
 from ..zabbix.client import ZabbixClient, ZabbixError
 
 SEVERITY = {
-    "0": "not classified",
-    "1": "information",
-    "2": "warning",
-    "3": "average",
-    "4": "high",
-    "5": "disaster",
+    "0": "не классифицировано",
+    "1": "Информация",
+    "2": "Предупреждение",
+    "3": "Средняя",
+    "4": "Высокая",
+    "5": "Чрезвычайная",
 }
 
 MAX_RESULT_CHARS = 8000
@@ -154,7 +154,8 @@ def tool_definitions() -> list[dict[str, Any]]:
                 "name": "get_host_status",
                 "description": (
                     "Composite snapshot of a host: availability, open problems and key "
-                    "metrics (CPU, memory, disk, uptime) with last values."
+                    "metrics (CPU, memory, disk, uptime) with last values and the time "
+                    "each value was measured."
                 ),
                 "parameters": {
                     "type": "object",

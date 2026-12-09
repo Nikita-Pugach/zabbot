@@ -15,6 +15,15 @@ from .client import ZabbixClient
 NUMERIC_TYPES = (0, 3)  # float, unsigned
 HISTORY_TYPE = {0: 0, 1: 1, 2: 2, 3: 3, 4: 4}
 
+SEVERITY_LABELS = {
+    0: "не классифицировано",
+    1: "Информация",
+    2: "Предупреждение",
+    3: "Средняя",
+    4: "Высокая",
+    5: "Чрезвычайная",
+}
+
 MAX_RAW_ROWS = 50_000
 
 # Key metrics shown in the composite host status.
@@ -99,7 +108,20 @@ def get_problems(
         params["severities"] = list(range(int(min_severity), 6))
 
     problems = client.call("problem.get", params)
-    return _attach_hosts(client, problems)
+    problems = _attach_hosts(client, problems)
+    for problem in problems:
+        problem["severity_label"] = SEVERITY_LABELS.get(
+            int(problem.get("severity") or 0), "неизвестно"
+        )
+        problem["acknowledged_label"] = (
+            "подтверждена"
+            if str(problem.get("acknowledged")) == "1"
+            else "не подтверждена"
+        )
+        clock = int(problem.get("clock") or 0)
+        if clock:
+            problem["clock_label"] = time.strftime("%d.%m %H:%M", time.localtime(clock))
+    return problems
 
 
 def _attach_hosts(client: ZabbixClient, problems: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -153,11 +175,25 @@ def get_top_items(
 ) -> list[dict[str, Any]]:
     """Top hosts by the latest value of items matching ``query``."""
     # item.get also returns template items, so restrict to real hosts.
-    hostids = [h["hostid"] for h in client.call("host.get", {"output": ["hostid"]})]
+    hostids = [
+        h["hostid"]
+        for h in client.call(
+            "host.get", {"output": ["hostid"], "filter": {"status": "0"}}
+        )
+    ]
     items = client.call(
         "item.get",
         {
-            "output": ["itemid", "name", "key_", "units", "lastvalue", "hostid", "value_type"],
+            "output": [
+                "itemid",
+                "name",
+                "key_",
+                "units",
+                "lastvalue",
+                "lastclock",
+                "hostid",
+                "value_type",
+            ],
             "search": {"name": query},
             "hostids": hostids,
             "limit": max_items,
@@ -167,6 +203,9 @@ def get_top_items(
     ranked: list[tuple[float, dict[str, Any]]] = []
     for item in items:
         if int(item.get("value_type", 0)) not in NUMERIC_TYPES:
+            continue
+        clock = int(item.get("lastclock") or 0)
+        if not clock:
             continue
         try:
             value = float(item["lastvalue"])
@@ -190,6 +229,9 @@ def get_top_items(
             "key": item["key_"],
             "units": item["units"],
             "last_value": round(value, 4),
+            "updated": time.strftime(
+                "%d.%m %H:%M", time.localtime(int(item["lastclock"]))
+            ),
         }
         for value, item in ranked
     ]
@@ -208,8 +250,8 @@ def get_host_status(client: ZabbixClient, hostid: str) -> dict[str, Any]:
     if not hosts:
         raise ValueError(f"host {hostid} not found")
     host = hosts[0]
+    disabled = host["status"] != "0"
 
-    items = find_items(client, hostid)
     metrics: dict[str, Any] = {}
     labels = {
         "cpu": "Загрузка CPU",
@@ -217,15 +259,23 @@ def get_host_status(client: ZabbixClient, hostid: str) -> dict[str, Any]:
         "uptime": "Время работы",
         "disk": "Занято на диске",
     }
-    for label, key in KEY_METRICS.items():
-        match = next((i for i in items if i["key_"] == key), None)
-        if match:
+    if not disabled:
+        items = find_items(client, hostid)
+        for label, key in KEY_METRICS.items():
+            match = next((i for i in items if i["key_"] == key), None)
+            if not match:
+                continue
+            clock = int(match.get("lastclock") or 0)
+            if not clock:
+                continue
             raw = match.get("lastvalue") or None
             entry: dict[str, Any] = {
                 "label": labels.get(label, match["name"]),
                 "name": match["name"],
                 "value": raw,
                 "units": match["units"],
+                "clock": clock,
+                "updated": time.strftime("%d.%m %H:%M", time.localtime(clock)),
             }
             # Small models confuse units, so give them ready-to-use strings.
             try:
@@ -236,37 +286,39 @@ def get_host_status(client: ZabbixClient, hostid: str) -> dict[str, Any]:
                 entry["value"] = round(number, 2)
                 entry["display"] = f"{round(number, 2)} {match['units']}".strip()
                 if label == "uptime":
-                    hours = round(number / 3600, 1)
-                    entry["value_hours"] = hours
-                    entry["display"] = f"{int(number)} секунд = {hours} ч"
+                    entry["display"] = _format_uptime(number)
             metrics[label] = entry
 
-    # Filesystem items are discovered per mount, so pick "/" when present.
-    disk = _pick_disk_item(items)
-    if disk:
-        mount, item = disk
-        raw_disk = item.get("lastvalue") or None
-        disk_entry: dict[str, Any] = {
-            "label": labels["disk"],
-            "name": item["name"],
-            "mount": mount,
-            "value": raw_disk,
-            "units": item["units"],
-        }
-        try:
-            disk_number = float(raw_disk)  # type: ignore[arg-type]
-            disk_entry["value"] = round(disk_number, 2)
-            disk_entry["display"] = f"{round(disk_number, 2)} %"
-        except (TypeError, ValueError):
-            pass
-        metrics["disk"] = disk_entry
+        # Filesystem items are discovered per mount, so pick "/" when present.
+        disk = _pick_disk_item(items)
+        if disk:
+            mount, item = disk
+            clock = int(item.get("lastclock") or 0)
+            if clock:
+                raw_disk = item.get("lastvalue") or None
+                disk_entry: dict[str, Any] = {
+                    "label": labels["disk"],
+                    "name": item["name"],
+                    "mount": mount,
+                    "value": raw_disk,
+                    "units": item["units"],
+                    "clock": clock,
+                    "updated": time.strftime("%d.%m %H:%M", time.localtime(clock)),
+                }
+                try:
+                    disk_number = float(raw_disk)  # type: ignore[arg-type]
+                    disk_entry["value"] = round(disk_number, 2)
+                    disk_entry["display"] = f"{round(disk_number, 2)} %"
+                except (TypeError, ValueError):
+                    pass
+                metrics["disk"] = disk_entry
 
     interfaces = [
         {"available": i.get("available"), "error": i.get("error")}
         for i in host.get("interfaces") or []
     ]
 
-    return {
+    result: dict[str, Any] = {
         "host": host["host"],
         "name": host.get("name"),
         "status": "enabled" if host["status"] == "0" else "disabled",
@@ -274,6 +326,12 @@ def get_host_status(client: ZabbixClient, hostid: str) -> dict[str, Any]:
         "metrics": metrics,
         "problems": get_problems(client, hostid=hostid, limit=20),
     }
+    if disabled:
+        result["note"] = "Хост отключён в мониторинге: метрики недоступны."
+    return result
+
+
+PSEUDO_MOUNTS = ("/etc/", "/dev/", "/proc/", "/sys/", "/run/")
 
 
 def _pick_disk_item(items: list[dict[str, Any]]) -> tuple[str, dict[str, Any]] | None:
@@ -286,11 +344,28 @@ def _pick_disk_item(items: list[dict[str, Any]]) -> tuple[str, dict[str, Any]] |
         if not (key.startswith("vfs.fs.size[") or key.startswith("vfs.fs.dependent.size[")):
             continue
         mount = key[key.find("[") + 1 : key.rfind(",")]
-        if best is None or mount == "/":
-            best = (mount, item)
         if mount == "/":
-            break
+            return (mount, item)
+        if mount.startswith(PSEUDO_MOUNTS):
+            continue
+        if best is None:
+            best = (mount, item)
     return best
+
+
+def _format_uptime(seconds: float) -> str:
+    """Human-readable uptime without bogus fractions like '0.0 h'."""
+    total = int(seconds)
+    if total < 60:
+        return f"{total} с"
+    minutes, sec = divmod(total, 60)
+    if minutes < 60:
+        return f"{minutes} мин" + (f" {sec} с" if sec else "")
+    hours, minutes = divmod(minutes, 60)
+    if hours < 24:
+        return f"{hours} ч" + (f" {minutes} мин" if minutes else "")
+    days, hours = divmod(hours, 24)
+    return f"{days} дн" + (f" {hours} ч" if hours else "")
 
 
 def get_history(
