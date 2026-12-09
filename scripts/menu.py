@@ -52,19 +52,31 @@ def docker_ok() -> bool:
         return False
 
 
+def docker_desktop() -> Path | None:
+    """Find Docker Desktop in the usual install locations."""
+    local = os.environ.get("LOCALAPPDATA", "")
+    program_files = os.environ.get("ProgramFiles", r"C:\Program Files")
+    candidates = [
+        os.environ.get("DOCKER_DESKTOP_EXE"),
+        os.path.join(program_files, "Docker", "Docker", "Docker Desktop.exe"),
+        os.path.join(local, "Programs", "DockerDesktop", "Docker Desktop.exe"),
+        os.path.join(local, "Programs", "Docker", "Docker", "Docker Desktop.exe"),
+        os.path.join(program_files, "Docker", "Docker Desktop.exe"),
+    ]
+    for value in candidates:
+        if value and Path(value).exists():
+            return Path(value)
+    return None
+
+
 def ensure_docker() -> bool:
     """Start Docker Desktop on demand; the daemon takes a while to come up."""
     if docker_ok():
         return True
 
-    exe = (
-        Path(os.environ.get("ProgramFiles", r"C:\Program Files"))
-        / "Docker"
-        / "Docker"
-        / "Docker Desktop.exe"
-    )
-    if not exe.exists():
-        print(f"Docker Desktop не найден: {exe}")
+    exe = docker_desktop()
+    if exe is None:
+        print("Docker Desktop не найден. Запустите его вручную или задайте DOCKER_DESKTOP_EXE.")
         return False
 
     answer = input("Docker не запущен. Запустить Docker Desktop? (y/n) ").strip().lower()
