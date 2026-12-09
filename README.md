@@ -198,3 +198,9 @@ uv run pytest -q
 
 - [`docs/vision.md`](docs/vision.md) — что делаем, для кого, эталонные вопросы.
 - [`docs/decisions.md`](docs/decisions.md) — журнал решений и обоснования.
+
+---
+
+## Лицензия
+
+MIT — см. [LICENSE](LICENSE).
