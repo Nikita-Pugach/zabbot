@@ -90,6 +90,105 @@ def test_rename_rejects_blank_titles(client):
     assert client.patch(f"/api/sessions/{session_id}", json={"title": "   "}).status_code == 422
 
 
+class FakeResponse:
+    def __init__(self, status_code: int) -> None:
+        self.status_code = status_code
+
+
+def test_status_requires_auth(client):
+    assert client.get("/api/status").status_code == 401
+
+
+def test_status_reports_zabbix_down(client, monkeypatch):
+    class Down:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def version(self):
+            raise RuntimeError("down")
+
+    monkeypatch.setattr(api, "ZabbixClient", Down)
+    monkeypatch.setattr(api.httpx, "get", lambda *args, **kwargs: FakeResponse(200))
+    client.post("/login", json={"username": "admin", "password": "secret"})
+    data = client.get("/api/status").json()
+    assert data["zabbix"] is False
+    assert data["llm"] is True
+
+
+def test_status_reports_zabbix_up(client, monkeypatch):
+    class Up:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def version(self):
+            return "7.0.0"
+
+    monkeypatch.setattr(api, "ZabbixClient", Up)
+    monkeypatch.setattr(api.httpx, "get", lambda *args, **kwargs: FakeResponse(200))
+    client.post("/login", json={"username": "admin", "password": "secret"})
+    data = client.get("/api/status").json()
+    assert data["zabbix"] is True
+    assert data["version"] == "7.0.0"
+    assert data["llm"] is True
+
+
+def test_status_reports_llm_down(client, monkeypatch):
+    class Up:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def version(self):
+            return "7.0.0"
+
+    def down(*args, **kwargs):
+        raise RuntimeError("down")
+
+    monkeypatch.setattr(api, "ZabbixClient", Up)
+    monkeypatch.setattr(api.httpx, "get", down)
+    client.post("/login", json={"username": "admin", "password": "secret"})
+    data = client.get("/api/status").json()
+    assert data["zabbix"] is True
+    assert data["llm"] is False
+
+
+def test_status_reports_rejected_key(client, monkeypatch):
+    class Up:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def version(self):
+            return "7.0.0"
+
+    monkeypatch.setattr(api, "ZabbixClient", Up)
+    monkeypatch.setattr(api.httpx, "get", lambda *args, **kwargs: FakeResponse(401))
+    client.post("/login", json={"username": "admin", "password": "secret"})
+    assert client.get("/api/status").json()["llm"] is False
+
+
 def test_missing_password_blocks(monkeypatch):
     class NoPassword:
         app_user = "admin"

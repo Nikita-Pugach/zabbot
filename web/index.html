@@ -43,6 +43,8 @@
   }
   .icon-btn:hover { color: var(--text); border-color: var(--warm); }
   .icon-btn svg { width: 20px; height: 20px; }
+  #export-chat { margin-left: auto; }
+  #export-chat[hidden] { display: none; }
   #toggle-sidebar { position: fixed; left: 16px; top: 16px; z-index: 30; }
 
   /* --- sidebar --- */
@@ -172,19 +174,21 @@
     gap: 4px;
   }
   .model-card {
-    display: flex; align-items: center; gap: 9px;
+    display: flex; flex-direction: column; gap: 6px;
     background: #131017; border: 1px solid var(--border);
-    border-radius: 10px; padding: 8px 10px;
+    border-radius: 10px; padding: 9px 10px;
   }
+  .status-row { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .status-text { font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status-text.sub { font-size: 11.5px; color: var(--muted); }
   .model-dot {
     width: 7px; height: 7px; border-radius: 50%;
     background: #6ee7a8;
     box-shadow: 0 0 7px rgba(110, 231, 168, .55);
     flex: 0 0 auto;
   }
-  .model-text { min-width: 0; }
-  .model-label { font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #626a78; }
-  .model-name { font-size: 12.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .model-dot.pending { background: #f5c451; box-shadow: 0 0 7px rgba(245, 196, 81, .55); }
+  .model-dot.bad { background: #ff7b7b; box-shadow: 0 0 7px rgba(255, 123, 123, .55); }
   .logout-row {
     display: flex; align-items: center; gap: 9px;
     width: 100%;
@@ -219,7 +223,7 @@
     margin: 0 auto;
   }
   header { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 38px; }
-  .titles { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  .titles { display: flex; align-items: baseline; gap: 10px; min-width: 0; flex: 1; }
   header h1 {
     margin: 0; font-size: 17px; font-weight: 600;
     min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -396,10 +400,13 @@
     <div id="sessions" class="sessions"></div>
     <div class="side-bottom">
       <div class="model-card">
-        <span class="model-dot"></span>
-        <div class="model-text">
-          <div class="model-label">Модель</div>
-          <div id="model-name" class="model-name">…</div>
+        <div class="status-row">
+          <span id="zabbix-dot" class="model-dot pending"></span>
+          <span id="zabbix-status" class="status-text">Проверяю Zabbix…</span>
+        </div>
+        <div class="status-row">
+          <span id="llm-dot" class="model-dot pending"></span>
+          <span id="model-name" class="status-text sub">…</span>
         </div>
       </div>
       <button id="logout" class="logout-row" type="button">
@@ -425,6 +432,11 @@
       <div class="titles">
         <h1 id="chat-title">Новый чат</h1>
       </div>
+      <button id="export-chat" class="icon-btn" type="button" title="Скачать диалог" aria-label="Скачать диалог" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M4 20h16"></path>
+        </svg>
+      </button>
     </header>
 
     <section id="empty">
@@ -477,6 +489,7 @@ const empty = document.getElementById("empty");
 const suggestions = document.getElementById("suggestions");
 const sessionList = document.getElementById("sessions");
 const chatTitle = document.getElementById("chat-title");
+const exportButton = document.getElementById("export-chat");
 const charts = [];
 let history = [];
 let currentSession = null;
@@ -726,6 +739,7 @@ function resetChat() {
   clearChatView();
   currentSession = null;
   chatTitle.textContent = "Новый чат";
+  exportButton.hidden = true;
   document.querySelectorAll(".session.active").forEach((el) => el.classList.remove("active"));
   setEmpty(true);
   input.focus();
@@ -750,9 +764,48 @@ async function loadInfo() {
     if (!response.ok) return;
     const info = await response.json();
     const name = [info.provider, info.model].filter(Boolean).join(" / ");
-    document.getElementById("model-name").textContent = name || "не задана";
+    document.getElementById("model-name").textContent = name
+      ? `Модель: ${name}`
+      : "Модель не задана";
   } catch (error) {
     /* ignore */
+  }
+}
+
+async function loadStatus() {
+  const zabbixDot = document.getElementById("zabbix-dot");
+  const zabbixLabel = document.getElementById("zabbix-status");
+  const llmDot = document.getElementById("llm-dot");
+  const llmLabel = document.getElementById("model-name");
+
+  zabbixDot.classList.remove("bad");
+  llmDot.classList.remove("bad");
+  zabbixDot.classList.add("pending");
+  llmDot.classList.add("pending");
+
+  try {
+    const response = await fetch("/api/status");
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+
+    const zabbixOk = Boolean(data.zabbix);
+    zabbixDot.classList.remove("pending");
+    zabbixDot.classList.toggle("bad", !zabbixOk);
+    zabbixLabel.textContent = zabbixOk ? "Zabbix на связи" : "Zabbix не отвечает";
+    zabbixLabel.title = zabbixOk && data.version ? `Версия ${data.version}` : "";
+
+    const llmOk = Boolean(data.llm);
+    llmDot.classList.remove("pending");
+    llmDot.classList.toggle("bad", !llmOk);
+    llmLabel.title = llmOk ? "Провайдер отвечает" : "Провайдер не отвечает";
+  } catch (error) {
+    zabbixDot.classList.remove("pending");
+    zabbixDot.classList.add("bad");
+    zabbixLabel.textContent = "Zabbix не отвечает";
+    zabbixLabel.title = "";
+    llmDot.classList.remove("pending");
+    llmDot.classList.add("bad");
+    llmLabel.title = "Провайдер не отвечает";
   }
 }
 
@@ -1000,6 +1053,7 @@ async function openSession(sessionId) {
     clearChatView();
     currentSession = sessionId;
     setEmpty(!data.messages.length);
+    exportButton.hidden = !data.messages.length;
 
     document.querySelectorAll(".session.active").forEach((el) => el.classList.remove("active"));
 
@@ -1058,6 +1112,35 @@ function setBusy(value) {
   send.setAttribute("aria-label", send.title);
 }
 
+async function exportChat() {
+  if (!currentSession) return;
+  try {
+    const response = await fetch(`/api/sessions/${currentSession}`);
+    if (!response.ok) return;
+    const data = await response.json();
+    const lines = [`# ${data.title}`, ""];
+    data.messages.forEach((message) => {
+      lines.push(message.role === "user" ? "## Вы" : "## zabbot");
+      lines.push("");
+      lines.push(message.content);
+      lines.push("");
+    });
+    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const safe =
+      (data.title || "dialog").replace(/[\\/:*?"<>|]/g, "-").trim().slice(0, 60) || "dialog";
+    link.href = url;
+    link.download = `${safe}.md`;
+    link.click();
+    URL.revokeObjectURL(url);
+  } catch (error) {
+    /* ignore */
+  }
+}
+
+exportButton.addEventListener("click", exportChat);
+
 send.addEventListener("click", (event) => {
   if (!send.classList.contains("stop")) return;
   event.preventDefault();
@@ -1088,6 +1171,20 @@ form.addEventListener("submit", async (event) => {
 
   let answer = "";
   let stopped = false;
+  let pendingTimer = null;
+  const startedAt = Date.now();
+  pendingTimer = setInterval(() => {
+    if (!body.classList.contains("pending")) return;
+    const seconds = Math.floor((Date.now() - startedAt) / 1000);
+    body.textContent = `думаю… ${seconds} с`;
+  }, 1000);
+
+  const stopTimer = () => {
+    if (pendingTimer) {
+      clearInterval(pendingTimer);
+      pendingTimer = null;
+    }
+  };
 
   try {
     const response = await fetch("/chat", {
@@ -1128,20 +1225,24 @@ form.addEventListener("submit", async (event) => {
         } else if (payload.type === "chart") {
           addChart(bubble, payload.spec);
         } else if (payload.type === "answer") {
+          stopTimer();
           answer = payload.text;
           body.classList.remove("pending");
           body.classList.add("rendered");
           body.innerHTML = renderMarkdown(answer);
           el.dataset.raw = answer;
+          exportButton.hidden = false;
           if (copyButton) copyButton.hidden = false;
           log.scrollTo({ top: log.scrollHeight, behavior: "smooth" });
         } else if (payload.type === "error") {
+          stopTimer();
           body.classList.add("error");
           body.textContent = `Ошибка: ${payload.message}`;
         }
       }
     }
   } catch (error) {
+    stopTimer();
     if (error.name === "AbortError") {
       stopped = !answer;
       if (stopped) {
@@ -1154,6 +1255,7 @@ form.addEventListener("submit", async (event) => {
       body.textContent = `Не удалось получить ответ: ${error.message}`;
     }
   } finally {
+    stopTimer();
     body.classList.remove("pending");
     setBusy(false);
     activeController = null;
@@ -1176,6 +1278,10 @@ buildSuggestions();
 setEmpty(true);
 loadSessions();
 loadInfo();
+loadStatus();
+setInterval(() => {
+  if (!document.hidden) loadStatus();
+}, 60000);
 input.focus();
 </script>
 </body>

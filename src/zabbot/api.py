@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import (
     FileResponse,
@@ -188,6 +189,33 @@ def delete_session(session_id: str, request: Request) -> dict[str, bool]:
     if not Storage().delete_session(request.state.username, session_id):
         raise HTTPException(status_code=404, detail="session not found")
     return {"ok": True}
+
+
+@app.get("/api/status")
+def status() -> dict[str, Any]:
+    settings = Settings()  # type: ignore[call-arg]
+    result: dict[str, Any] = {"zabbix": False, "version": "", "llm": False}
+
+    try:
+        with ZabbixClient(
+            settings.zabbix_url, token=settings.zabbix_token, timeout=3.0
+        ) as zabbix:
+            result["version"] = zabbix.version()
+            result["zabbix"] = True
+    except Exception:  # noqa: BLE001 - a status check must never fail the request
+        pass
+
+    try:
+        response = httpx.get(
+            f"{settings.llm_base_url.rstrip('/')}/models",
+            headers={"Authorization": f"Bearer {settings.llm_api_key or 'none'}"},
+            timeout=2.0,
+        )
+        result["llm"] = response.status_code == 200
+    except Exception:  # noqa: BLE001 - a status check must never fail the request
+        pass
+
+    return result
 
 
 @app.get("/health")
