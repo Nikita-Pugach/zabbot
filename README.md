@@ -1,42 +1,51 @@
 # zabbot
 
-Веб-чат с ИИ-агентом поверх Zabbix: спрашиваешь обычным языком — агент сам находит хост, достаёт метрики из Zabbix API и отвечает текстом или графиком.
+A web chat with an AI agent on top of Zabbix: ask in plain language - the agent finds the host, pulls metrics from the Zabbix API and answers with text or a chart.
+
+[Русская версия](./README_RU.md)
+
+![Python](https://img.shields.io/badge/Python-3.12-3776AB)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688)
+![Docker](https://img.shields.io/badge/Docker-ready-2496ED)
+![License](https://img.shields.io/badge/license-MIT-green)
+[![tests](https://github.com/Nikita-Pugach/zabbot/actions/workflows/tests.yml/badge.svg)](https://github.com/Nikita-Pugach/zabbot/actions/workflows/tests.yml)
+![uv](https://img.shields.io/badge/uv-managed-261230)
 
 ```text
-пользователь → веб-чат → FastAPI → агент (LLM + тулы) → Zabbix API
+user -> web chat -> FastAPI -> agent (LLM + tools) -> Zabbix API
 ```
 
-![Чат zabbot](docs/screenshots/chat.png)
+![zabbot chat](docs/screenshots/chat.png)
 
 ---
 
-## Быстрый старт
+## Quick start
 
-### Вариант 1: всё в Docker (демо)
+### Option 1: everything in Docker (demo)
 
-Поднимает Zabbix-стенд и приложение одной командой:
+Brings up the Zabbix stand and the app with one command:
 
 ```bash
 docker compose -f compose.demo.yaml up -d --build
 ```
 
-Открыть <http://localhost:8000>. Первый запуск занимает 5–10 минут: скачиваются образы Zabbix и создаётся схема БД.
+Open <http://localhost:8000>. The first run takes 5-10 minutes: images are downloaded and the database schema is created.
 
-### Вариант 2: приложение к внешнему Zabbix
+### Option 2: the app against an external Zabbix
 
 ```bash
-cp .env.example .env     # вписать ZABBIX_URL, ZABBIX_TOKEN, APP_PASSWORD, LLM_API_KEY
+cp .env.example .env     # fill in ZABBIX_URL, ZABBIX_TOKEN, APP_PASSWORD, LLM_API_KEY
 docker compose up -d --build
 ```
 
-### Вариант 3: локальная разработка
+### Option 3: local development
 
 ```bash
 uv sync
-zabbot.cmd                # меню: статусы, запуск, логи, смена модели
+zabbot.cmd                # menu: status, start, logs, model switch
 ```
 
-или напрямую:
+or directly:
 
 ```bash
 uv run uvicorn zabbot.api:app --port 8000
@@ -44,28 +53,28 @@ uv run uvicorn zabbot.api:app --port 8000
 
 ---
 
-## Что умеет
+## What it does
 
-- **Вопросы о состоянии** — «что сейчас сломано», «покажи состояние web-01».
-- **История метрик** — «как менялся CPU за сутки», «память за неделю» с даунсэмплингом и трендами.
-- **Графики** — строятся на клиенте по данным из Zabbix, до 20 хостов на одном графике.
-- **Поиск по инфраструктуре** — хосты по группе, топ по метрике, события, обслуживание.
-- **Честные отказы** — если данных нет, агент говорит об этом, а не выдумывает.
-- **Остановка ответа** - кнопка «стоп» прерывает генерацию и не сохраняет прерванный ответ.
-- **Статус стенда и модели** - две лампы в панели: отвечает ли Zabbix и доступен ли провайдер LLM.
-- **Экспорт диалога** - переписка скачивается в Markdown.
-- **История диалогов** - чаты сохраняются в SQLite, доступны в боковой панели, переименовываются и удаляются с подтверждением.
+- **Status questions** - "what is broken right now", "show the state of web-01".
+- **Metric history** - "how did CPU change over the day", "memory over a week" with downsampling and trends.
+- **Charts** - built client-side from Zabbix data, up to 20 hosts per chart.
+- **Infrastructure search** - hosts by group, top by metric, events, maintenance.
+- **Honest refusals** - if there is no data, the agent says so instead of making it up.
+- **Stop a reply** - the stop button aborts generation and does not save the interrupted answer.
+- **Stand and model status** - two lights in the sidebar: is Zabbix up and is the LLM provider reachable.
+- **Chat export** - the conversation downloads as Markdown.
+- **Chat history** - chats are stored in SQLite, listed in the sidebar, renamed and deleted with confirmation.
 
-Агент работает только на чтение: отдельный Zabbix-пользователь, никаких изменений в мониторинге.
+The agent is read-only: a dedicated Zabbix user, no changes to monitoring.
 
 ---
 
-## Архитектура
+## Architecture
 
 ```text
 ┌──────────┐   SSE    ┌──────────────┐   tool calls   ┌──────────┐
-│ браузер  │ ◄──────► │  FastAPI     │ ◄────────────► │   LLM    │
-│ HTML/JS  │          │  + агент     │                └──────────┘
+│ browser  │ ◄──────► │  FastAPI     │ ◄────────────► │   LLM    │
+│ HTML/JS  │          │  + agent     │                └──────────┘
 └──────────┘          └──────┬───────┘
                              │ JSON-RPC 2.0
                              ▼
@@ -74,11 +83,11 @@ uv run uvicorn zabbot.api:app --port 8000
                       └──────────────┘
 ```
 
-- **LLM не ходит в Zabbix напрямую** — только через тулы, поэтому креды не попадают в промпт.
-- **Модель не рисует графики** — она вызывает `get_history`, а спецификацию визуализации собирает код.
-- **Провайдер модели меняется конфигом** — любой OpenAI-совместимый API (OpenRouter, Ollama, DashScope).
+- **The LLM never talks to Zabbix directly** - only through tools, so credentials never enter the prompt.
+- **The model does not draw charts** - it calls `get_history`, and the code builds the chart spec.
+- **The provider is a config switch** - any OpenAI-compatible API (OpenRouter, Ollama, DashScope).
 
-Поток событий SSE:
+SSE events:
 
 ```text
 {"type": "tool",   "name": "get_history", "arguments": "{...}"}
@@ -89,118 +98,118 @@ uv run uvicorn zabbot.api:app --port 8000
 
 ---
 
-## Тулы агента
+## Agent tools
 
-| Тул | Назначение |
+| Tool | Purpose |
 |---|---|
-| `search_hosts` | найти хосты по имени или группе |
-| `get_host_status` | доступность, проблемы и ключевые метрики одним вызовом |
-| `get_problems` | открытые проблемы, с фильтрами по хосту, группе и важности |
-| `list_items` | доступные метрики хоста |
-| `get_history` | история метрики; тренды для длинных периодов, `compare` для сравнения |
-| `get_top_hosts` | рейтинг хостов по последнему значению метрики |
-| `get_events` | срабатывания и восстановления за период |
-| `get_maintenance` | окна обслуживания |
-| `get_problem_details` | выражение триггера, теги, подтверждения |
-| `get_host_inventory` | инвентарь хоста |
-| `get_availability_summary` | сколько хостов доступно, недоступно, неизвестно |
+| `search_hosts` | find hosts by name or group |
+| `get_host_status` | availability, problems and key metrics in one call |
+| `get_problems` | open problems, filtered by host, group and severity |
+| `list_items` | available metrics of a host |
+| `get_history` | metric history; trends for long ranges, `compare` for period over period |
+| `get_top_hosts` | hosts ranked by the latest metric value |
+| `get_events` | triggers and recoveries over a period |
+| `get_maintenance` | maintenance windows |
+| `get_problem_details` | trigger expression, tags, acknowledgements |
+| `get_host_inventory` | host inventory |
+| `get_availability_summary` | how many hosts are available, unavailable, unknown |
 
 ---
 
-## Конфигурация
+## Configuration
 
-Все настройки — в `.env` (см. `.env.example`).
+All settings live in `.env` (see `.env.example`).
 
-| Переменная | Назначение |
+| Variable | Purpose |
 |---|---|
-| `APP_USER` / `APP_PASSWORD` | логин и пароль для входа в веб-интерфейс |
-| `APP_SECRET` | секрет для подписи сессионной cookie |
-| `ZABBIX_URL` | адрес Zabbix, например `http://localhost:8080` |
-| `ZABBIX_TOKEN` | API-токен (Zabbix 6.4+) |
-| `ZABBIX_USER` / `ZABBIX_PASSWORD` | альтернатива токену для старых версий |
-| `LLM_BASE_URL` | OpenAI-совместимый эндпоинт |
-| `LLM_MODEL` | имя модели |
-| `LLM_API_KEY` | ключ провайдера |
+| `APP_USER` / `APP_PASSWORD` | login and password for the web UI |
+| `APP_SECRET` | signing secret for the session cookie |
+| `ZABBIX_URL` | Zabbix address, e.g. `http://localhost:8080` |
+| `ZABBIX_TOKEN` | API token (Zabbix 6.4+) |
+| `ZABBIX_USER` / `ZABBIX_PASSWORD` | alternative to the token for older versions |
+| `LLM_BASE_URL` | OpenAI-compatible endpoint |
+| `LLM_MODEL` | model name |
+| `LLM_API_KEY` | provider key |
 
-Примеры:
+Examples:
 
 ```ini
-# OpenRouter (бесплатные модели)
+# OpenRouter (free models)
 LLM_BASE_URL=https://openrouter.ai/api/v1
 LLM_MODEL=nvidia/nemotron-3-ultra-550b-a55b:free
 
-# Ollama (локально, без интернета)
+# Ollama (local, no internet)
 LLM_BASE_URL=http://localhost:11434/v1
 LLM_MODEL=qwen2.5:3b
 ```
 
 ---
 
-## Структура
+## Layout
 
 ```text
 src/zabbot/
 ├─ api.py            FastAPI + SSE
-├─ config.py         настройки из .env
-├─ agent/            цикл агента и описания тулов
-├─ llm/client.py     клиент OpenAI-совместимых API
-└─ zabbix/           JSON-RPC клиент и слой запросов
+├─ config.py         settings from .env
+├─ agent/            agent loop and tool definitions
+├─ llm/client.py     OpenAI-compatible client
+└─ zabbix/           JSON-RPC client and query layer
 
-web/index.html       чат (ванильный JS, ECharts, marked)
-dev/zabbix/          локальный стенд Zabbix в Docker
-scripts/             меню, smoke-тесты, оценка моделей
-docs/                vision, журнал решений
+web/index.html       chat (vanilla JS, ECharts, marked)
+dev/zabbix/          local Zabbix stand in Docker
+scripts/             menu, smoke tests, model evaluation
+docs/                vision, decision log
 ```
 
 ---
 
-## Скрипты
+## Scripts
 
-| Скрипт | Что делает |
+| Script | What it does |
 |---|---|
-| `scripts/menu.py` | интерактивное меню (через `zabbot.cmd`) |
-| `scripts/smoke.py` | проверка подключения к Zabbix |
-| `scripts/tools_check.py` | прогон всех тулов без модели |
-| `scripts/model_eval.py` | сравнение локальных моделей |
-| `scripts/run_vision_check.py` | прогон эталонных вопросов из `docs/vision.md` |
+| `scripts/menu.py` | interactive menu (via `zabbot.cmd`) |
+| `scripts/smoke.py` | Zabbix connection check |
+| `scripts/tools_check.py` | run every tool without the model |
+| `scripts/model_eval.py` | compare local models |
+| `scripts/run_vision_check.py` | run the reference questions from `docs/vision.md` |
 
 ---
 
-## Тесты
+## Tests
 
 ```bash
 uv run pytest -q
 ```
 
-Юнит-тесты работают без Docker и без сети: Zabbix-клиент подменяется заглушкой. Покрыты резолв хостов и метрик (включая кириллицу и синонимы), даунсэмплинг и тренды, защита от выдуманных значений и сборка графиков.
+Unit tests run without Docker and without network: the Zabbix client is replaced with a stub. Covered: host and metric resolution (including Cyrillic and synonyms), downsampling and trends, guards against invented values, chart assembly.
 
 ---
 
-## Статус
+## Status
 
-Работает: агент и 11 инструментов, веб-чат, история диалогов, графики, вход по логину, Docker-демо, меню.
+Working: the agent and 11 tools, web chat, chat history, charts, login, Docker demo, menu.
 
-Основной провайдер — OpenRouter (`nvidia/nemotron-3-ultra-550b-a55b:free`), локальная `qwen2.5:3b` остаётся офлайн-фолбэком. На 12 эталонных вопросах из [`docs/vision.md`](docs/vision.md) облачная модель отвечает верно, локальная — на 9 из 12.
+The primary provider is OpenRouter (`nvidia/nemotron-3-ultra-550b-a55b:free`), with local `qwen2.5:3b` as an offline fallback. On the 12 reference questions from [`docs/vision.md`](docs/vision.md) the cloud model answers correctly, the local one 9 out of 12.
 
-Дальше: масштабный тест на 50–100 хостах и таблица оценки моделей.
-
----
-
-## Ограничения
-
-- Работает только на чтение — изменять Zabbix через чат нельзя.
-- Логи приложений в Zabbix не хранятся, о них агент честно скажет.
-- Веб-интерфейс защищён входом по логину и паролю (`APP_USER`, `APP_PASSWORD` в `.env`). Без пароля приложение не запускается.
+Next: a scale test on 50-100 hosts and a model evaluation table.
 
 ---
 
-## Документация
+## Limitations
 
-- [`docs/vision.md`](docs/vision.md) — что делаем, для кого, эталонные вопросы.
-- [`docs/decisions.md`](docs/decisions.md) — журнал решений и обоснования.
+- Read-only - nothing in Zabbix can be changed from the chat.
+- Application logs are not stored in Zabbix; the agent says so honestly.
+- The web UI is protected by a login and password (`APP_USER`, `APP_PASSWORD` in `.env`). Without a password the app does not serve pages.
 
 ---
 
-## Лицензия
+## Documentation
 
-MIT — см. [LICENSE](LICENSE).
+- [`docs/vision.md`](docs/vision.md) - what we build, for whom, reference questions.
+- [`docs/decisions.md`](docs/decisions.md) - decision log and rationale.
+
+---
+
+## License
+
+MIT - see [LICENSE](LICENSE).
