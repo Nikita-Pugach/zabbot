@@ -15,7 +15,19 @@ A web chat with an AI agent on top of Zabbix: ask in plain language - the agent 
 user -> web chat -> FastAPI -> agent (LLM + tools) -> Zabbix API
 ```
 
-![zabbot chat](docs/screenshots/chat.png)
+## Screenshots
+
+**Chat**
+
+![Chat](docs/screenshots/chat.png)
+
+**Chart**
+
+![Chart](docs/screenshots/chat-graph.png)
+
+**Login**
+
+![Login](docs/screenshots/login.png)
 
 ---
 

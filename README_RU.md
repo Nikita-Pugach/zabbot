@@ -15,7 +15,19 @@
 пользователь -> веб-чат -> FastAPI -> агент (LLM + тулы) -> Zabbix API
 ```
 
-![Чат zabbot](docs/screenshots/chat.png)
+## Скриншоты
+
+**Чат**
+
+![Чат](docs/screenshots/chat.png)
+
+**График**
+
+![График](docs/screenshots/chat-graph.png)
+
+**Вход**
+
+![Вход](docs/screenshots/login.png)
 
 ---
 
