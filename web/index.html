@@ -218,7 +218,7 @@
     max-width: 900px;
     margin: 0 auto;
   }
-  header { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  header { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 38px; }
   .titles { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
   header h1 {
     margin: 0; font-size: 17px; font-weight: 600;
@@ -375,7 +375,9 @@
       z-index: 10;
     }
     .shell.collapsed aside { width: 264px; flex-basis: 264px; padding: 14px 12px; }
-    main { padding: 12px; }
+    .shell.collapsed header { padding-left: 54px; }
+    .session-tools { opacity: 1; pointer-events: auto; }
+    main { padding: 16px 12px 12px; }
   }
 </style>
 </head>
