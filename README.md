@@ -201,9 +201,9 @@ Unit tests run without Docker and without network: the Zabbix client is replaced
 
 Working: the agent and 11 tools, web chat, chat history, charts, login, Docker demo, menu.
 
-The primary provider is OpenRouter (`nvidia/nemotron-3-ultra-550b-a55b:free`), with local `qwen2.5:3b` as an offline fallback. On the 12 reference questions from [`docs/vision.md`](docs/vision.md) the cloud model answers correctly, the local one 9 out of 12.
+The primary provider is OpenRouter (`nvidia/nemotron-3-ultra-550b-a55b:free`), with local `qwen2.5:3b` as an offline fallback. On the 12 reference questions from [`docs/vision.md`](docs/vision.md) the cloud model answers 12 of 12 correctly, the local one 9 of 12. The question-by-question table is in [`docs/eval.md`](docs/eval.md).
 
-Next: a scale test on 50-100 hosts and a model evaluation table.
+Next: a scale test on 50-100 hosts.
 
 ---
 
@@ -219,6 +219,7 @@ Next: a scale test on 50-100 hosts and a model evaluation table.
 
 - [`docs/vision.md`](docs/vision.md) - what we build, for whom, reference questions.
 - [`docs/decisions.md`](docs/decisions.md) - decision log and rationale.
+- [`docs/eval.md`](docs/eval.md) - evaluation on the reference questions (in Russian).
 
 ---
 
