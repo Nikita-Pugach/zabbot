@@ -83,21 +83,26 @@ The agent is read-only: a dedicated Zabbix user, no changes to monitoring.
 
 ## Architecture
 
-```text
-┌──────────┐   SSE    ┌──────────────┐   tool calls   ┌──────────┐
-│ browser  │ ◄──────► │  FastAPI     │ ◄────────────► │   LLM    │
-│ HTML/JS  │          │  + agent     │                └──────────┘
-└──────────┘          └──────┬───────┘
-                             │ JSON-RPC 2.0
-                             ▼
-                      ┌──────────────┐
-                      │  Zabbix API  │
-                      └──────────────┘
+```mermaid
+flowchart LR
+    U["Browser<br/>HTML/JS + ECharts"] <-->|"HTTP + SSE"| API["FastAPI<br/>cookie login, /chat"]
+    API <--> DB[("SQLite<br/>sessions, messages")]
+    API --> AG["Agent<br/>prompt, step limit, guards"]
+    AG <-->|"prompt and tool calls"| LLM["LLM<br/>OpenRouter or Ollama"]
+    AG -->|"tools only"| Z["Zabbix API"]
 ```
 
 - **The LLM never talks to Zabbix directly** - only through tools, so credentials never enter the prompt.
 - **The model does not draw charts** - it calls `get_history`, and the code builds the chart spec.
 - **The provider is a config switch** - any OpenAI-compatible API (OpenRouter, Ollama, DashScope).
+
+How one question flows:
+
+1. The browser sends `POST /chat` with the question and recent history; FastAPI opens or reuses a chat in SQLite and starts an SSE stream.
+2. The agent sends the system prompt, history and 11 tool definitions to the LLM.
+3. The LLM answers with tool calls; the agent runs them against Zabbix API, reuses repeated calls from a per-question memo, and emits `tool` and `chart` events.
+4. When the LLM returns text, guards check it against the tool results; the answer is saved and sent as an `answer` event, then `done`.
+5. Stop aborts the stream and sets a cancel event; the interrupted answer is not saved.
 
 SSE events:
 
