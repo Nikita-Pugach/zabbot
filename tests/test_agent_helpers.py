@@ -114,3 +114,42 @@ def test_chart_ignores_other_tools_and_errors():
     assert _chart_from_result("get_problems", "[]") is None
     assert _chart_from_result("get_history", '{"error": "boom"}') is None
     assert _chart_from_result("get_history", "not json") is None
+
+
+def test_agent_logs_step_timings(monkeypatch, caplog):
+    import logging
+
+    from zabbot.agent import agent as agent_module
+
+    class FakeLLM:
+        def __init__(self):
+            self.responses = [
+                {
+                    "role": "assistant",
+                    "content": "",
+                    "tool_calls": [
+                        {
+                            "id": "call-1",
+                            "type": "function",
+                            "function": {"name": "get_problems", "arguments": "{}"},
+                        }
+                    ],
+                },
+                {"role": "assistant", "content": "Готово."},
+            ]
+
+        def chat(self, messages, tools):
+            return self.responses.pop(0)
+
+    monkeypatch.setattr(
+        agent_module.tools, "execute", lambda name, arguments, zabbix: "[]"
+    )
+    agent = agent_module.Agent(None, FakeLLM())  # type: ignore[arg-type]
+
+    with caplog.at_level(logging.INFO, logger="zabbot.agent"):
+        assert agent.run("Что сейчас сломано?") == "Готово."
+
+    message = [record.message for record in caplog.records if record.name.startswith("zabbot.agent")][-1]
+    assert message.startswith("agent done: ")
+    assert "steps=2" in message
+    assert "llm=" in message and "tools=" in message and "total=" in message

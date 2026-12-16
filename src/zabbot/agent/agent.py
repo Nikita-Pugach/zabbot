@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import threading
 import time
@@ -12,6 +13,8 @@ from typing import Any, Callable
 from ..llm.client import LLMClient
 from ..zabbix.client import ZabbixClient
 from . import tools
+
+logger = logging.getLogger(__name__)
 
 
 class AgentCancelled(Exception):
@@ -279,11 +282,18 @@ class Agent:
         memo: dict[tuple[str, str], str] = {}
         results_text: list[str] = []
         checked = False
+        started = time.monotonic()
+        llm_time = 0.0
+        tool_time = 0.0
+        steps = 0
 
-        for _ in range(self._max_steps):
+        for step in range(1, self._max_steps + 1):
+            steps = step
             if cancel is not None and cancel.is_set():
                 raise AgentCancelled
+            llm_started = time.monotonic()
             message = self._llm.chat(messages, tools.tool_definitions())
+            llm_time += time.monotonic() - llm_started
             if cancel is not None and cancel.is_set():
                 raise AgentCancelled
 
@@ -316,11 +326,13 @@ class Agent:
                             }
                         )
                         continue
-                    return _clean(
+                    answer = _clean(
                         _guard_missing_host(
                             _guard_availability(text, results_text, question), results_text
                         )
                     )
+                    _log_run(steps, llm_time, tool_time, started)
+                    return answer
                 # Some small models go silent after a tool error; nudge once.
                 messages.append(
                     {
@@ -358,7 +370,9 @@ class Agent:
                 if key in memo:
                     result, reused = memo[key], True
                 else:
+                    tool_started = time.monotonic()
                     result, reused = self._execute(name, arguments)
+                    tool_time += time.monotonic() - tool_started
                     memo[key] = result
 
                 if self._on_tool:
@@ -384,6 +398,7 @@ class Agent:
                     }
                 )
 
+        _log_run(steps, llm_time, tool_time, started)
         return "Не удалось получить ответ за отведённое число шагов."
 
     def _execute(self, name: str, arguments: str) -> tuple[str, bool]:
@@ -404,6 +419,16 @@ class Agent:
             self._ttl_cache[key] = (now, result)
 
         return result, False
+
+
+def _log_run(steps: int, llm_time: float, tool_time: float, started: float) -> None:
+    logger.info(
+        "agent done: steps=%d llm=%.2fs tools=%.2fs total=%.2fs",
+        steps,
+        llm_time,
+        tool_time,
+        time.monotonic() - started,
+    )
 
 
 def _short(text: str, limit: int = 200) -> str:

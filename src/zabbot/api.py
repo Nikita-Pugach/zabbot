@@ -10,6 +10,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import secrets
 import threading
 import time
@@ -32,6 +33,12 @@ from .config import Settings
 from .llm.client import LLMClient
 from .storage import Storage
 from .zabbix.client import ZabbixClient
+
+logging.basicConfig(
+    level=logging.WARNING,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+logging.getLogger("zabbot").setLevel(logging.INFO)
 
 app = FastAPI(title="zabbot", version="0.1.0")
 
