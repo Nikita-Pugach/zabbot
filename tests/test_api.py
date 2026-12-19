@@ -36,6 +36,29 @@ def test_chat_requires_session(client):
     assert client.post("/chat", json={"message": "привет"}).status_code == 401
 
 
+def test_security_headers_on_public_endpoints(client):
+    for path in ("/health", "/login"):
+        response = client.get(path)
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["x-frame-options"] == "DENY"
+        assert response.headers["referrer-policy"] == "same-origin"
+
+
+def test_auth_and_api_responses_are_not_cached(client):
+    login_page = client.get("/login")
+    assert login_page.headers["cache-control"] == "no-store"
+
+    login = client.post("/login", json={"username": "admin", "password": "secret"})
+    assert login.headers["cache-control"] == "no-store"
+
+    sessions = client.get("/api/sessions")
+    assert sessions.headers["cache-control"] == "no-store"
+    assert sessions.headers["x-content-type-options"] == "nosniff"
+
+    logout = client.post("/logout")
+    assert logout.headers["cache-control"] == "no-store"
+
+
 def test_login_grants_access(client):
     response = client.post("/login", json={"username": "admin", "password": "secret"})
     assert response.status_code == 200
