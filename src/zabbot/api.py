@@ -127,7 +127,7 @@ async def security_headers(request: Request, call_next: Any) -> Any:
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "same-origin"
     path = request.url.path
-    if path in {"/login", "/logout"} or path.startswith("/api/"):
+    if path in {"/login", "/logout", "/chat"} or path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
     return response
 

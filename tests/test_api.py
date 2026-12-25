@@ -58,6 +58,10 @@ def test_auth_and_api_responses_are_not_cached(client):
     logout = client.post("/logout")
     assert logout.headers["cache-control"] == "no-store"
 
+    chat = client.post("/chat", json={"message": "привет"})
+    assert chat.status_code == 401
+    assert chat.headers["cache-control"] == "no-store"
+
 
 def test_login_grants_access(client):
     response = client.post("/login", json={"username": "admin", "password": "secret"})
